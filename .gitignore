@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Virtual environments
+venv/
+env/
+.venv/
+
+# Environment variables / secrets
+.env
+.env.*
+!.env.example
+
+# Database files and backups
+*.dump
+*.sql
+*.sqlite
+*.sqlite3
+*.db
+
+# Uploaded files
+backend/uploads/*
+
+# Node.js
+node_modules/
+
+# Build files
+dist/
+build/
+.vite/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Old frontend
+frontend_old/

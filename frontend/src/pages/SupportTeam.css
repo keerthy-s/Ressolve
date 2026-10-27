@@ -1,0 +1,516 @@
+/* =========================================
+   SUPPORT TEAM PAGE - RESSOLVE WARM UI
+========================================= */
+
+.support-team-page {
+  min-height: 100vh;
+  background: #F8F1E9;
+  color: #3F3025;
+}
+
+/* =========================================
+   TOP BAR
+========================================= */
+
+.top-bar {
+  height: 82px;
+  background: #FFFDF9;
+  border-bottom: 1px solid #E7DDD4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 34px;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.search-box {
+  width: min(430px, 48%);
+  height: 44px;
+  display: flex;
+  align-items: center;
+  background: #FBF5EF;
+  border: 1px solid #DED0C4;
+  border-radius: 24px;
+  padding: 0 15px;
+}
+
+.search-icon {
+  font-size: 20px;
+  color: #7C6A5C;
+  margin-right: 9px;
+}
+
+.search-box input {
+  width: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 14px;
+  color: #3F3025;
+}
+
+.search-box input::placeholder {
+  color: #A49386;
+}
+
+.top-right {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+/* =========================================
+   NOTIFICATION
+========================================= */
+
+.mail-button {
+  width: 42px;
+  height: 42px;
+  border: 1px solid #E2D5CA;
+  border-radius: 50%;
+  background: #FFFDF9;
+  font-size: 19px;
+  color: #5A321D;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.mail-button:hover {
+  background: #F4E6D9;
+  border-color: #C9B09E;
+}
+
+/* =========================================
+   PROFILE
+========================================= */
+
+.profile-section {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.profile-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #EAD4C3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: #5A321D;
+}
+
+.profile-info {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+}
+
+.profile-info strong {
+  font-size: 13px;
+  color: #3B2A20;
+}
+
+.profile-info span {
+  font-size: 11px;
+  color: #8B7768;
+}
+
+.profile-arrow {
+  font-size: 17px;
+  color: #6F5B4D;
+  margin-left: 4px;
+}
+
+/* =========================================
+   MAIN CONTENT
+========================================= */
+
+.support-team-content {
+  padding: 34px 40px 55px;
+  max-width: 1500px;
+  margin: 0 auto;
+}
+
+/* =========================================
+   PAGE HEADER
+========================================= */
+
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 25px;
+}
+
+.page-header h1 {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 700;
+  color: #4E301E;
+}
+
+.page-header p {
+  margin: 7px 0 0;
+  font-size: 14px;
+  color: #806E61;
+}
+
+/* =========================================
+   BACK BUTTON
+========================================= */
+
+.back-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 105px;
+  height: 42px;
+  padding: 0 17px;
+  border: 1px solid #CDB9A8;
+  border-radius: 22px;
+  background: #FFFDF9;
+  color: #5A321D;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.back-btn:hover {
+  background: #F4E6D9;
+  border-color: #A98264;
+}
+
+.back-btn:active {
+  transform: scale(0.97);
+}
+
+/* =========================================
+   TEAM CARD
+========================================= */
+
+.team-card {
+  background: #FFFDF9;
+  border: 1px solid #E5D8CD;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 8px 28px rgba(90, 50, 29, 0.06);
+}
+
+/* =========================================
+   CARD HEADER
+========================================= */
+
+.team-card-header {
+  min-height: 84px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 25px;
+  border-bottom: 1px solid #EEE3DA;
+}
+
+.team-card-header h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: #4E301E;
+}
+
+.team-card-header p {
+  margin: 5px 0 0;
+  font-size: 12px;
+  color: #927E70;
+}
+
+.member-total {
+  padding: 8px 13px;
+  background: #F3E2D4;
+  border-radius: 18px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #6A3A20;
+}
+
+/* =========================================
+   TABLE
+========================================= */
+
+.table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.team-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: auto;
+}
+
+.team-table thead {
+  background: #FBF6F0;
+}
+
+.team-table th {
+  padding: 14px 20px;
+  text-align: left;
+  border-bottom: 1px solid #E7DDD4;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: #806E61;
+  white-space: nowrap;
+}
+
+.team-table td {
+  padding: 17px 20px;
+  border-bottom: 1px solid #F0E7DF;
+  font-size: 13px;
+  color: #554338;
+  vertical-align: middle;
+}
+
+.team-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.team-table tbody tr {
+  transition: background 0.2s ease;
+}
+
+.team-table tbody tr:hover {
+  background: #FCF5EF;
+}
+
+/* =========================================
+   MEMBER
+========================================= */
+
+.member-cell {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.member-avatar {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #EAD4C3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #5A321D;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.member-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: #3F2D21;
+}
+
+.member-role {
+  margin-top: 3px;
+  font-size: 10px;
+  color: #998576;
+}
+
+/* =========================================
+   USERNAME
+========================================= */
+
+.username {
+  color: #78685C;
+}
+
+/* =========================================
+   PROFESSIONAL ROLE
+========================================= */
+
+.professional-role {
+  display: inline-block;
+  padding: 6px 10px;
+  background: #F3E9E0;
+  border-radius: 7px;
+  color: #6A5749;
+  font-size: 11px;
+}
+
+/* =========================================
+   STATUS
+========================================= */
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.status-badge.active {
+  background: #E8F1E5;
+  color: #4E6B36;
+}
+
+.status-badge.inactive {
+  background: #F7E8E3;
+  color: #A04732;
+}
+
+.status-dot {
+  font-size: 7px;
+}
+
+/* =========================================
+   ASSIGNED COUNT
+========================================= */
+
+.assigned-count {
+  display: inline-flex;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 9px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: #F1E4D9;
+  color: #5A321D;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* =========================================
+   CHAT BUTTON
+========================================= */
+
+.team-chat-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid #CDB9A8;
+  border-radius: 18px;
+  background: #FFFDF9;
+  color: #5A321D;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: 0.2s ease;
+}
+
+.team-chat-btn:hover {
+  background: #F4E6D9;
+  border-color: #A98264;
+}
+
+.team-chat-btn:active {
+  transform: scale(0.97);
+}
+
+.chat-icon {
+  font-size: 13px;
+}
+
+.chat-arrow {
+  font-size: 14px;
+  margin-left: 2px;
+}
+
+/* =========================================
+   LOADING / EMPTY
+========================================= */
+
+.team-message {
+  padding: 55px 20px;
+  text-align: center;
+  font-size: 14px;
+  color: #927E70;
+}
+
+/* =========================================
+   ERROR
+========================================= */
+
+.team-error {
+  margin: 20px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: #F7E8E3;
+  border: 1px solid #E5BFB4;
+  color: #A04732;
+  font-size: 13px;
+}
+
+/* =========================================
+   RESPONSIVE
+========================================= */
+
+@media (max-width: 900px) {
+  .top-bar {
+    padding: 0 20px;
+  }
+
+  .search-box {
+    width: 300px;
+  }
+
+  .support-team-content {
+    padding: 25px 20px;
+  }
+
+  .team-table th,
+  .team-table td {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+}
+
+@media (max-width: 650px) {
+  .top-bar {
+    height: auto;
+    padding: 15px;
+    gap: 15px;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .search-box {
+    width: 100%;
+  }
+
+  .top-right {
+    justify-content: flex-end;
+  }
+
+  .support-team-content {
+    padding: 20px 15px;
+  }
+
+  .page-header {
+    align-items: flex-start;
+    gap: 15px;
+    flex-direction: column;
+  }
+
+  .team-card-header {
+    align-items: flex-start;
+    gap: 12px;
+    flex-direction: column;
+  }
+}
