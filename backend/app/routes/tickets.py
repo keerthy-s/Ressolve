@@ -1,6 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from datetime import datetime, timedelta
+
 from app.database import SessionLocal
 from app.models.ticket import Ticket
 from app.models.user import User
@@ -23,11 +25,74 @@ def get_db():
         db.close()
 
 
-# -------------------------------------------------
-# CREATE TICKET
-# -------------------------------------------------
+# =====================================================
+# SLA CONFIGURATION
+# =====================================================
 
-@router.post("/", response_model=TicketResponse)
+SLA_RULES = {
+    "Low": {
+        "response_hours": 4,
+        "resolution_hours": 48
+    },
+    "Medium": {
+        "response_hours": 2,
+        "resolution_hours": 24
+    },
+    "High": {
+        "response_minutes": 30,
+        "resolution_hours": 8
+    },
+    "Critical": {
+        "response_minutes": 15,
+        "resolution_hours": 4
+    }
+}
+
+
+def calculate_sla_deadlines(priority: str, created_at: datetime):
+    """
+    Calculate response and resolution deadlines
+    based on ticket priority.
+    """
+
+    rule = SLA_RULES.get(
+        priority,
+        SLA_RULES["Medium"]
+    )
+
+    if "response_minutes" in rule:
+        response_deadline = (
+            created_at
+            + timedelta(
+                minutes=rule["response_minutes"]
+            )
+        )
+    else:
+        response_deadline = (
+            created_at
+            + timedelta(
+                hours=rule["response_hours"]
+            )
+        )
+
+    resolution_deadline = (
+        created_at
+        + timedelta(
+            hours=rule["resolution_hours"]
+        )
+    )
+
+    return response_deadline, resolution_deadline
+
+
+# =====================================================
+# CREATE TICKET
+# =====================================================
+
+@router.post(
+    "/",
+    response_model=TicketResponse
+)
 def create_ticket(
     ticket_data: TicketCreate,
     db: Session = Depends(get_db),
@@ -49,22 +114,55 @@ def create_ticket(
         .first()
     )
 
+    # =================================================
+    # SLA INITIALIZATION
+    # =================================================
+
+    created_at = datetime.utcnow()
+
+    priority = "Medium"
+
+    response_deadline, resolution_deadline = (
+        calculate_sla_deadlines(
+            priority,
+            created_at
+        )
+    )
+
+    # =================================================
+    # CREATE TICKET
+    # =================================================
+
     ticket = Ticket(
         employee_id=current_user.id,
+
         support_staff_id=(
             support_staff.id
             if support_staff
             else None
         ),
+
         title=ticket_data.title,
-        description=ticket_data.description
+        description=ticket_data.description,
+
+        priority=priority,
+        status="Open",
+
+        created_at=created_at,
+
+        response_deadline=response_deadline,
+
+        resolution_deadline=resolution_deadline
     )
 
     db.add(ticket)
     db.commit()
     db.refresh(ticket)
 
-    # Notify assigned Support Staff
+    # =================================================
+    # NOTIFY ASSIGNED SUPPORT STAFF
+    # =================================================
+
     if support_staff:
         create_notification(
             db=db,
@@ -80,9 +178,9 @@ def create_ticket(
     return ticket
 
 
-# -------------------------------------------------
+# =====================================================
 # GET TICKETS
-# -------------------------------------------------
+# =====================================================
 
 @router.get(
     "/",
@@ -113,28 +211,36 @@ def get_tickets(
         )
 
     # Manager/Admin -> all tickets
-    if current_user.role in ["Manager", "Admin"]:
+    if current_user.role in [
+        "Manager",
+        "Admin"
+    ]:
         return db.query(Ticket).all()
 
     return []
 
 
-# -------------------------------------------------
+# =====================================================
 # HELPER: MANAGER / ADMIN
-# -------------------------------------------------
+# =====================================================
 
-def check_manager_or_admin(current_user: User):
-    if current_user.role not in ["Manager", "Admin"]:
+def check_manager_or_admin(
+    current_user: User
+):
+    if current_user.role not in [
+        "Manager",
+        "Admin"
+    ]:
         raise HTTPException(
             status_code=403,
             detail="Manager or Admin access required"
         )
 
 
-# -------------------------------------------------
+# =====================================================
 # ASSIGN / REASSIGN TICKET
 # Manager + Admin
-# -------------------------------------------------
+# =====================================================
 
 @router.put(
     "/{ticket_id}/assign",
@@ -150,7 +256,9 @@ def assign_ticket(
 
     ticket = (
         db.query(Ticket)
-        .filter(Ticket.id == ticket_id)
+        .filter(
+            Ticket.id == ticket_id
+        )
         .first()
     )
 
@@ -196,10 +304,10 @@ def assign_ticket(
     return ticket
 
 
-# -------------------------------------------------
+# =====================================================
 # UPDATE STATUS
 # Admin + Manager + Assigned Support Staff
-# -------------------------------------------------
+# =====================================================
 
 @router.put(
     "/{ticket_id}/status",
@@ -226,7 +334,9 @@ def update_ticket_status(
 
     ticket = (
         db.query(Ticket)
-        .filter(Ticket.id == ticket_id)
+        .filter(
+            Ticket.id == ticket_id
+        )
         .first()
     )
 
@@ -244,7 +354,7 @@ def update_ticket_status(
     elif current_user.role == "Manager":
         pass
 
-    # Support Staff can update only their assigned tickets
+    # Support Staff can update only assigned tickets
     elif (
         current_user.role == "Support Staff"
         and ticket.support_staff_id == current_user.id
@@ -254,8 +364,38 @@ def update_ticket_status(
     else:
         raise HTTPException(
             status_code=403,
-            detail="You do not have permission to update this ticket"
+            detail=(
+                "You do not have permission "
+                "to update this ticket"
+            )
         )
+
+    # =================================================
+    # FIRST RESPONSE TRACKING
+    # =================================================
+
+    if (
+        status in [
+            "In Progress",
+            "Resolved",
+            "Closed"
+        ]
+        and ticket.first_response_at is None
+    ):
+        ticket.first_response_at = datetime.utcnow()
+
+    # =================================================
+    # RESOLUTION TRACKING
+    # =================================================
+
+    if (
+        status in [
+            "Resolved",
+            "Closed"
+        ]
+        and ticket.resolved_at is None
+    ):
+        ticket.resolved_at = datetime.utcnow()
 
     ticket.status = status
 
@@ -278,10 +418,10 @@ def update_ticket_status(
     return ticket
 
 
-# -------------------------------------------------
+# =====================================================
 # UPDATE PRIORITY
 # Admin + Manager
-# -------------------------------------------------
+# =====================================================
 
 @router.put(
     "/{ticket_id}/priority",
@@ -293,10 +433,16 @@ def update_ticket_priority(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    if current_user.role not in ["Admin", "Manager"]:
+    if current_user.role not in [
+        "Admin",
+        "Manager"
+    ]:
         raise HTTPException(
             status_code=403,
-            detail="Only Admin or Manager can change ticket priority"
+            detail=(
+                "Only Admin or Manager can "
+                "change ticket priority"
+            )
         )
 
     allowed_priorities = [
@@ -314,7 +460,9 @@ def update_ticket_priority(
 
     ticket = (
         db.query(Ticket)
-        .filter(Ticket.id == ticket_id)
+        .filter(
+            Ticket.id == ticket_id
+        )
         .first()
     )
 
@@ -325,6 +473,20 @@ def update_ticket_priority(
         )
 
     ticket.priority = priority
+
+    # =================================================
+    # RECALCULATE SLA
+    # =================================================
+
+    base_time = ticket.created_at or datetime.utcnow()
+
+    (
+        ticket.response_deadline,
+        ticket.resolution_deadline
+    ) = calculate_sla_deadlines(
+        priority,
+        base_time
+    )
 
     db.commit()
     db.refresh(ticket)
