@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Form
 from sqlalchemy.orm import Session
+from sqlalchemy import or_
 
 from app.database import SessionLocal
 from app.models.user import User
@@ -24,6 +25,10 @@ def get_db():
     finally:
         db.close()
 
+
+# =====================================================
+# REGISTER USER
+# =====================================================
 
 @router.post(
     "/register",
@@ -50,8 +55,8 @@ def register(
             detail="Admin accounts cannot be created through public registration"
         )
 
-    # Validate professional role if provided
     if user_data.professional_role_id is not None:
+
         professional_role = (
             db.query(ProfessionalRole)
             .filter(
@@ -93,15 +98,26 @@ def register(
     return user
 
 
+# =====================================================
+# LOGIN USING USERNAME OR EMAIL
+# =====================================================
+
 @router.post("/login")
 def login(
     username: str = Form(...),
     password: str = Form(...),
     db: Session = Depends(get_db)
 ):
+    login_identifier = username.strip()
+
     user = (
         db.query(User)
-        .filter(User.username == username)
+        .filter(
+            or_(
+                User.username == login_identifier,
+                User.email == login_identifier
+            )
+        )
         .first()
     )
 
@@ -111,7 +127,7 @@ def login(
     ):
         raise HTTPException(
             status_code=401,
-            detail="Invalid username or password"
+            detail="Invalid username/email or password"
         )
 
     if not user.is_active:
@@ -126,8 +142,7 @@ def login(
         professional_role = (
             db.query(ProfessionalRole)
             .filter(
-                ProfessionalRole.id ==
-                user.professional_role_id
+                ProfessionalRole.id == user.professional_role_id
             )
             .first()
         )
@@ -151,9 +166,7 @@ def login(
         "user_id": user.id,
         "username": user.username,
         "name": user.name,
-        "professional_role_id": (
-            user.professional_role_id
-        ),
+        "professional_role_id": user.professional_role_id,
         "professional_role": (
             professional_role.name
             if professional_role

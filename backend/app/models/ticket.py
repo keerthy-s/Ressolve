@@ -1,4 +1,12 @@
-from sqlalchemy import Column, Integer, String, Text, ForeignKey, DateTime
+from sqlalchemy import (
+    Column,
+    Integer,
+    String,
+    Text,
+    ForeignKey,
+    DateTime,
+    Boolean
+)
 from datetime import datetime
 
 from app.database import Base
@@ -55,37 +63,121 @@ class Ticket(Base):
         nullable=True
     )
 
-    # =====================================================
     # SLA MANAGEMENT
-    # =====================================================
 
-    # When the ticket was created
     created_at = Column(
         DateTime,
         default=datetime.utcnow,
         nullable=False
     )
 
-    # When Support Staff first responded to the ticket
     first_response_at = Column(
         DateTime,
         nullable=True
     )
 
-    # Deadline for the first response
     response_deadline = Column(
         DateTime,
         nullable=True
     )
 
-    # Deadline for resolving the ticket
     resolution_deadline = Column(
         DateTime,
         nullable=True
     )
 
-    # When the ticket was resolved
     resolved_at = Column(
         DateTime,
         nullable=True
     )
+
+    # ARCHIVE MANAGEMENT
+
+    is_archived = Column(
+        Boolean,
+        default=False,
+        nullable=False
+    )
+
+    archived_at = Column(
+        DateTime,
+        nullable=True
+    )
+
+    archived_by = Column(
+        Integer,
+        ForeignKey("users.id"),
+        nullable=True
+    )
+
+    # SLA NOTIFICATION TRACKING
+
+    response_warning_sent = Column(
+        Boolean,
+        default=False,
+        nullable=False
+    )
+
+    response_breach_sent = Column(
+        Boolean,
+        default=False,
+        nullable=False
+    )
+
+    resolution_warning_sent = Column(
+        Boolean,
+        default=False,
+        nullable=False
+    )
+
+    resolution_breach_sent = Column(
+        Boolean,
+        default=False,
+        nullable=False
+    )
+
+    # AUTOMATIC TICKET ESCALATION
+
+    escalation_level = Column(
+        Integer,
+        default=0,
+        nullable=False
+    )
+
+    is_escalated = Column(
+        Boolean,
+        default=False,
+        nullable=False
+    )
+
+    escalated_at = Column(
+        DateTime,
+        nullable=True
+    )
+
+    # SLA BREACH DETECTION
+
+    @property
+    def response_sla_breached(self):
+
+        if self.first_response_at is not None:
+            return False
+
+        if self.response_deadline is None:
+            return False
+
+        return datetime.utcnow() > self.response_deadline
+
+    @property
+    def resolution_sla_breached(self):
+
+        if self.resolved_at is not None:
+            return False
+
+        if self.status in ["Resolved", "Closed"]:
+            return False
+
+        if self.resolution_deadline is None:
+            return False
+
+        return datetime.utcnow() > self.resolution_deadline

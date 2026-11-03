@@ -31,5 +31,28 @@ class TicketResponse(BaseModel):
     resolution_deadline: Optional[datetime] = None
     resolved_at: Optional[datetime] = None
 
+    # =====================================================
+    # SLA BREACH STATUS
+    # =====================================================
+
+    response_sla_breached: bool = False
+    resolution_sla_breached: bool = False
+
+    # =====================================================
+    # AUTOMATIC ESCALATION
+    # =====================================================
+
+    escalation_level: int = 0
+    is_escalated: bool = False
+    escalated_at: Optional[datetime] = None
+
+    # =====================================================
+    # ARCHIVE MANAGEMENT
+    # =====================================================
+
+    is_archived: bool = False
+    archived_at: Optional[datetime] = None
+    archived_by: Optional[int] = None
+
     class Config:
         from_attributes = True

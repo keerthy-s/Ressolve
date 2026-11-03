@@ -1,8 +1,39 @@
 import { useEffect, useRef, useState } from "react";
 import axios from "axios";
+import ManagementGroupChat from "../ManagementGroupChat";
+
+
+function EscalationBadge({ ticket }) {
+  const level = Number(ticket?.escalation_level || 0);
+
+  if (level <= 0) return null;
+
+  return (
+    <span
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: "4px",
+        marginTop: "6px",
+        padding: "4px 8px",
+        borderRadius: "999px",
+        background: level >= 2 ? "#fee2e2" : "#ffedd5",
+        color: level >= 2 ? "#991b1b" : "#9a3412",
+        fontSize: "10px",
+        fontWeight: "700",
+        lineHeight: 1.2,
+        whiteSpace: "nowrap",
+      }}
+      title={`This ticket has been escalated to Level ${level}`}
+    >
+      ⚠ Escalated · Level {level}
+    </span>
+  );
+}
 
 function ManagerDashboard({ onLogout }) {
   const [tickets, setTickets] = useState([]);
+  const [archivedTickets, setArchivedTickets] = useState([]);
   const [team, setTeam] = useState([]);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -24,12 +55,17 @@ function ManagerDashboard({ onLogout }) {
   const [showNotifications, setShowNotifications] = useState(false);
 
   const [zoomedImage, setZoomedImage] = useState(null);
+  const [archiveAction, setArchiveAction] = useState(null);
+  const [archiveActionLoading, setArchiveActionLoading] = useState(false);
 
   const fileInputRef = useRef(null);
 
   const getHeaders = () => ({
     Authorization: `Bearer ${localStorage.getItem("access_token")}`,
   });
+
+  const currentRole = (localStorage.getItem("role") || "").toLowerCase();
+  const canManageArchive = currentRole === "manager" || currentRole === "admin";
 
   // -------------------------------------------------
   // LOGOUT
@@ -68,6 +104,104 @@ function ManagerDashboard({ onLogout }) {
         error.response?.data?.detail ||
           "Unable to load tickets."
       );
+    }
+  };
+
+  // -------------------------------------------------
+  // ARCHIVE TICKETS
+  // -------------------------------------------------
+
+  const fetchArchivedTickets = async () => {
+    try {
+      const response = await axios.get(
+        "http://127.0.0.1:8000/tickets/archived",
+        {
+          headers: getHeaders(),
+        }
+      );
+
+      setArchivedTickets(response.data);
+    } catch (error) {
+      console.error("Unable to load archived tickets:", error);
+      setMessage(
+        error.response?.data?.detail ||
+          "Unable to load archived tickets."
+      );
+    }
+  };
+
+  const archiveTicket = (ticket) => {
+    if (!canManageArchive) {
+      setMessage("Only Managers and Admins can archive tickets.");
+      return;
+    }
+
+    if (!["Resolved", "Closed"].includes(ticket.status)) {
+      setMessage("Only resolved or closed tickets can be archived.");
+      return;
+    }
+
+    setArchiveAction({ type: "archive", ticket });
+  };
+
+  const restoreTicket = (ticket) => {
+    if (!canManageArchive) {
+      setMessage("Only Managers and Admins can restore tickets.");
+      return;
+    }
+
+    setArchiveAction({ type: "restore", ticket });
+  };
+
+  const closeArchiveModal = () => {
+    if (archiveActionLoading) return;
+    setArchiveAction(null);
+  };
+
+  const confirmArchiveAction = async () => {
+    if (!archiveAction || archiveActionLoading) return;
+
+    if (!canManageArchive) {
+      setArchiveAction(null);
+      setMessage("Only Managers and Admins can manage archived tickets.");
+      return;
+    }
+
+    const { type, ticket } = archiveAction;
+    const isArchiving = type === "archive";
+    setArchiveActionLoading(true);
+
+    try {
+      await axios.put(
+        `http://127.0.0.1:8000/tickets/${ticket.id}/${isArchiving ? "archive" : "restore"}`,
+        {},
+        { headers: getHeaders() }
+      );
+
+      setArchiveAction(null);
+      setMessage(
+        isArchiving
+          ? `Ticket #${ticket.id} archived successfully.`
+          : `Ticket #${ticket.id} restored successfully.`
+      );
+
+      await fetchTickets();
+      await fetchArchivedTickets();
+      await fetchNotifications();
+    } catch (error) {
+      console.error(
+        isArchiving ? "Unable to archive ticket:" : "Unable to restore ticket:",
+        error
+      );
+      setArchiveAction(null);
+      setMessage(
+        error.response?.data?.detail ||
+          (isArchiving
+            ? "Unable to archive this ticket."
+            : "Unable to restore this ticket.")
+      );
+    } finally {
+      setArchiveActionLoading(false);
     }
   };
 
@@ -437,37 +571,53 @@ function ManagerDashboard({ onLogout }) {
   // NOTIFICATION CLICK
   // -------------------------------------------------
 
-  const handleNotificationClick = async (
-    notification
-  ) => {
+  const handleNotificationClick = async (notification) => {
     try {
       if (!notification.is_read) {
-        await markNotificationAsRead(
-          notification.id
-        );
+        await markNotificationAsRead(notification.id);
       }
 
       setShowNotifications(false);
 
-      const notificationText =
-        notification.message || "";
+      const notificationText = [
+        notification.title || "",
+        notification.message || "",
+      ].join(" ");
 
-      const match =
-        notificationText.match(
-          /ticket:\s*(.+)$/i
+      // Ticket notifications, including SLA warnings and breaches,
+      // contain a ticket reference such as "Ticket #8".
+      const ticketIdMatch = notificationText.match(/ticket\s*#\s*(\d+)/i);
+
+      if (ticketIdMatch) {
+        const ticketId = Number(ticketIdMatch[1]);
+        const response = await axios.get(
+          "http://127.0.0.1:8000/tickets/",
+          { headers: getHeaders() }
         );
 
-      if (match) {
-        const ticketTitle =
-          match[1].trim().toLowerCase();
+        const latestTickets = response.data;
+        setTickets(latestTickets);
 
+        const ticket = latestTickets.find(
+          (item) => Number(item.id) === ticketId
+        );
+
+        if (ticket) {
+          await openTicketChat(ticket);
+        } else {
+          setActiveSection("tickets");
+          setMessage(`Ticket #${ticketId} was not found in your ticket list.`);
+        }
+        return;
+      }
+
+      // Keep support for older notifications that identify a ticket by title.
+      const titleMatch = notificationText.match(/ticket:\s*(.+)$/i);
+      if (titleMatch) {
+        const ticketTitle = titleMatch[1].trim().toLowerCase();
         const ticket = tickets.find(
-          (item) =>
-            (item.title || "")
-              .toLowerCase()
-              .trim() === ticketTitle
+          (item) => (item.title || "").toLowerCase().trim() === ticketTitle
         );
-
         if (ticket) {
           await openTicketChat(ticket);
         } else {
@@ -475,7 +625,10 @@ function ManagerDashboard({ onLogout }) {
         }
       }
     } catch (error) {
-      console.error(error);
+      console.error("Unable to open notification:", error);
+      setMessage(
+        error.response?.data?.detail || "Unable to open notification."
+      );
     }
   };
 
@@ -647,6 +800,21 @@ function ManagerDashboard({ onLogout }) {
           Tickets
         </button>
 
+        {canManageArchive && (
+          <button
+            className={`nav-item ${
+              activeSection === "archive" ? "active" : ""
+            }`}
+            onClick={async () => {
+              setActiveSection("archive");
+              await fetchArchivedTickets();
+            }}
+          >
+            <span className="nav-icon">▣</span>
+            Archive
+          </button>
+        )}
+
         <button
           className={`nav-item ${
             activeSection === "team"
@@ -693,6 +861,22 @@ function ManagerDashboard({ onLogout }) {
             💬
           </span>
           Team Chat
+        </button>
+
+        <button
+          className={`nav-item ${
+            activeSection === "management-chat"
+              ? "active"
+              : ""
+          }`}
+          onClick={() =>
+            setActiveSection("management-chat")
+          }
+        >
+          <span className="nav-icon">
+            ✉
+          </span>
+          Management Chat
         </button>
 
       </nav>
@@ -840,7 +1024,9 @@ function ManagerDashboard({ onLogout }) {
                 </div>
               ) : (
                 notifications.map(
-                  (notification) => (
+                  (notification) => {
+                    const isEscalationNotification = (notification.notification_type || "").startsWith("ticket_escalated_");
+                    return (
                     <button
                       key={notification.id}
                       onClick={() =>
@@ -859,7 +1045,7 @@ function ManagerDashboard({ onLogout }) {
                         background:
                           notification.is_read
                             ? "#f8fafc"
-                            : "#eef6ff",
+                            : isEscalationNotification ? "#fff7ed" : "#eef6ff",
                       }}
                     >
                       <strong
@@ -868,7 +1054,7 @@ function ManagerDashboard({ onLogout }) {
                           marginBottom: "4px",
                         }}
                       >
-                        {notification.title}
+                        {isEscalationNotification ? "⚠ " : ""}{notification.title}
                       </strong>
 
                       <span
@@ -880,7 +1066,8 @@ function ManagerDashboard({ onLogout }) {
                         {notification.message}
                       </span>
                     </button>
-                  )
+                    );
+                  }
                 )
               )}
             </div>
@@ -1104,6 +1291,8 @@ function ManagerDashboard({ onLogout }) {
                         <span className="ticket-title">
                           {ticket.title}
                         </span>
+                        <br />
+                        <EscalationBadge ticket={ticket} />
                       </td>
 
                       <td>
@@ -1241,6 +1430,8 @@ function ManagerDashboard({ onLogout }) {
                         <span className="ticket-title">
                           {ticket.title}
                         </span>
+                        <br />
+                        <EscalationBadge ticket={ticket} />
                       </td>
 
                       <td>
@@ -1368,6 +1559,26 @@ function ManagerDashboard({ onLogout }) {
                           Chat
                         </button>
 
+                        {canManageArchive &&
+                          ["Resolved", "Closed"].includes(ticket.status) && (
+                            <button
+                              type="button"
+                              onClick={() => archiveTicket(ticket)}
+                              style={{
+                                marginLeft: "7px",
+                                border: "none",
+                                borderRadius: "7px",
+                                padding: "7px 12px",
+                                cursor: "pointer",
+                                background: "#fff0d5",
+                                color: "#8a4b08",
+                                fontWeight: "600",
+                              }}
+                            >
+                              Archive
+                            </button>
+                          )}
+
                       </td>
 
                     </tr>
@@ -1381,6 +1592,136 @@ function ManagerDashboard({ onLogout }) {
           </div>
         )}
 
+      </div>
+    </div>
+  );
+
+  // -------------------------------------------------
+  // ARCHIVE
+  // -------------------------------------------------
+
+  const filteredArchivedTickets = archivedTickets.filter((ticket) => {
+    const search = searchTerm.toLowerCase();
+
+    return (
+      String(ticket.id).includes(search) ||
+      (ticket.title || "").toLowerCase().includes(search) ||
+      (ticket.category || "").toLowerCase().includes(search) ||
+      (ticket.status || "").toLowerCase().includes(search) ||
+      (ticket.priority || "").toLowerCase().includes(search)
+    );
+  });
+
+  const renderArchive = () => (
+    <div className="content-area">
+      <div className="page-heading">
+        <div>
+          <h1>Archived Tickets</h1>
+          <p>View and restore resolved or closed tickets.</p>
+        </div>
+
+        <button
+          type="button"
+          onClick={fetchArchivedTickets}
+          style={{
+            border: "none",
+            borderRadius: "8px",
+            padding: "10px 15px",
+            background: "#0f7a4a",
+            color: "#ffffff",
+            cursor: "pointer",
+            fontWeight: "600",
+          }}
+        >
+          ↻ Refresh
+        </button>
+      </div>
+
+      <div className="glass-card">
+        <div className="section-heading">
+          <div>
+            <h2>Archive</h2>
+            <p>
+              {archivedTickets.length} archived ticket
+              {archivedTickets.length === 1 ? "" : "s"}
+            </p>
+          </div>
+        </div>
+
+        {filteredArchivedTickets.length === 0 ? (
+          <div className="empty-state">
+            <div style={{ fontSize: "35px" }}>▣</div>
+            <h2>
+              {archivedTickets.length === 0
+                ? "Archive is empty"
+                : "No archived tickets found"}
+            </h2>
+            <p>
+              Resolved or closed tickets that you archive will appear here.
+            </p>
+          </div>
+        ) : (
+          <div className="table-wrapper">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Ticket</th>
+                  <th>Employee</th>
+                  <th>Category</th>
+                  <th>Priority</th>
+                  <th>Status</th>
+                  <th>Archived At</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredArchivedTickets.map((ticket) => (
+                  <tr key={ticket.id}>
+                    <td>
+                      <strong>#{ticket.id}</strong>
+                      <br />
+                      <span className="ticket-title">{ticket.title}</span>
+                    </td>
+                    <td>{ticket.employee_id}</td>
+                    <td>{ticket.category || "Not assigned"}</td>
+                    <td>
+                      <b className={getPriorityClass(ticket.priority)}>
+                        {ticket.priority || "Medium"}
+                      </b>
+                    </td>
+                    <td>
+                      <b className={getStatusClass(ticket.status)}>
+                        {ticket.status || "Closed"}
+                      </b>
+                    </td>
+                    <td>
+                      {ticket.archived_at
+                        ? new Date(ticket.archived_at).toLocaleString("en-IN")
+                        : "—"}
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        onClick={() => restoreTicket(ticket)}
+                        style={{
+                          border: "none",
+                          borderRadius: "7px",
+                          padding: "8px 12px",
+                          cursor: "pointer",
+                          background: "#dcfce7",
+                          color: "#166534",
+                          fontWeight: "600",
+                        }}
+                      >
+                        ↩ Restore
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -2104,6 +2445,8 @@ const renderTeamChat = () => (
                           <span className="ticket-title">
                             {ticket.title}
                           </span>
+                          <br />
+                          <EscalationBadge ticket={ticket} />
                         </td>
 
                         <td>
@@ -2169,6 +2512,7 @@ const renderTeamChat = () => (
               <h2>
                 #{selectedTicket.id}{" "}
                 {selectedTicket.title}
+                    <EscalationBadge ticket={selectedTicket} />
               </h2>
 
               <p>
@@ -2544,6 +2888,11 @@ const renderTeamChat = () => (
           renderTickets()}
 
         {activeSection ===
+          "archive" &&
+          canManageArchive &&
+          renderArchive()}
+
+        {activeSection ===
           "team" &&
           renderTeam()}
 
@@ -2555,13 +2904,164 @@ const renderTeamChat = () => (
           "team-chat" &&
           renderTeamChat()}
 
+
+        {activeSection === "management-chat" && (
+          <ManagementGroupChat
+            onTicketClick={(ticketId) => {
+              setActiveSection("tickets");
+              setSearchTerm(String(ticketId));
+            }}
+          />
+        )}
+
       </main>
+
+      {archiveAction && (
+        <div
+          role="presentation"
+          onClick={closeArchiveModal}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") closeArchiveModal();
+          }}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 3000,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "20px",
+            background: "rgba(25, 29, 22, 0.48)",
+            backdropFilter: "blur(3px)",
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="archive-modal-title"
+            onClick={(event) => event.stopPropagation()}
+            style={{
+              width: "100%",
+              maxWidth: "440px",
+              background: "#fffefa",
+              border: "1px solid #eee8da",
+              borderRadius: "18px",
+              boxShadow: "0 24px 70px rgba(27, 35, 20, 0.25)",
+              padding: "28px",
+              color: "#292b24",
+              animation: "archiveModalIn 180ms ease-out",
+            }}
+          >
+            <div
+              style={{
+                width: "48px",
+                height: "48px",
+                borderRadius: "14px",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                background: archiveAction.type === "archive" ? "#fff0d5" : "#e3f3e5",
+                color: archiveAction.type === "archive" ? "#9a5b12" : "#276738",
+                fontSize: "23px",
+                marginBottom: "18px",
+              }}
+            >
+              {archiveAction.type === "archive" ? "▣" : "↩"}
+            </div>
+
+            <h2
+              id="archive-modal-title"
+              style={{
+                margin: "0 0 10px",
+                fontSize: "22px",
+                fontWeight: "750",
+                letterSpacing: "-0.4px",
+              }}
+            >
+              {archiveAction.type === "archive" ? "Archive this ticket?" : "Restore this ticket?"}
+            </h2>
+
+            <p style={{ margin: "0 0 8px", color: "#55594e", lineHeight: 1.6 }}>
+              {archiveAction.type === "archive"
+                ? "Are you sure you want to move this ticket to the Archive?"
+                : "Are you sure you want to move this ticket back to active tickets?"}
+            </p>
+
+            <div
+              style={{
+                background: "#f5f2e9",
+                border: "1px solid #ebe5d7",
+                borderRadius: "10px",
+                padding: "12px 14px",
+                margin: "16px 0 22px",
+              }}
+            >
+              <strong style={{ display: "block", fontSize: "13px", color: "#777b6b", marginBottom: "4px" }}>
+                TICKET #{archiveAction.ticket.id}
+              </strong>
+              <span style={{ fontSize: "14px", fontWeight: "650", overflowWrap: "anywhere" }}>
+                {archiveAction.ticket.title || "Untitled ticket"}
+              </span>
+              <span style={{ display: "block", fontSize: "12px", color: "#777b6b", marginTop: "5px" }}>
+                Current status: {archiveAction.ticket.status || "Unknown"}
+              </span>
+            </div>
+
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", flexWrap: "wrap" }}>
+              <button
+                type="button"
+                onClick={closeArchiveModal}
+                disabled={archiveActionLoading}
+                style={{
+                  border: "1px solid #dedbcf",
+                  borderRadius: "9px",
+                  padding: "10px 17px",
+                  background: "#ffffff",
+                  color: "#4c4d43",
+                  cursor: archiveActionLoading ? "not-allowed" : "pointer",
+                  fontWeight: "650",
+                  opacity: archiveActionLoading ? 0.65 : 1,
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmArchiveAction}
+                disabled={archiveActionLoading}
+                style={{
+                  border: "none",
+                  borderRadius: "9px",
+                  padding: "10px 17px",
+                  background: archiveAction.type === "archive" ? "#6b7843" : "#267343",
+                  color: "#ffffff",
+                  cursor: archiveActionLoading ? "wait" : "pointer",
+                  fontWeight: "700",
+                  minWidth: "125px",
+                  boxShadow: "0 4px 10px rgba(30, 45, 20, 0.12)",
+                  opacity: archiveActionLoading ? 0.75 : 1,
+                }}
+              >
+                {archiveActionLoading
+                  ? "Please wait..."
+                  : archiveAction.type === "archive"
+                    ? "Yes, Archive"
+                    : "Yes, Restore"}
+              </button>
+            </div>
+          </div>
+          <style>
+            {`@keyframes archiveModalIn {
+              from { opacity: 0; transform: translateY(8px) scale(0.98); }
+              to { opacity: 1; transform: translateY(0) scale(1); }
+            }`}
+          </style>
+        </div>
+      )}
 
       {zoomedImage && (
         <div
-          onClick={() =>
-            setZoomedImage(null)
-          }
+          onClick={() => setZoomedImage(null)}
           style={{
             position: "fixed",
             inset: 0,

@@ -19,6 +19,7 @@ router = APIRouter(
 
 def get_db():
     db = SessionLocal()
+
     try:
         yield db
     finally:
@@ -49,7 +50,10 @@ SLA_RULES = {
 }
 
 
-def calculate_sla_deadlines(priority: str, created_at: datetime):
+def calculate_sla_deadlines(
+    priority: str,
+    created_at: datetime
+):
     """
     Calculate response and resolution deadlines
     based on ticket priority.
@@ -82,11 +86,37 @@ def calculate_sla_deadlines(priority: str, created_at: datetime):
         )
     )
 
-    return response_deadline, resolution_deadline
+    return (
+        response_deadline,
+        resolution_deadline
+    )
+
+
+# =====================================================
+# SECURITY HELPER: MANAGER / ADMIN ONLY
+# =====================================================
+
+def check_manager_or_admin(
+    current_user: User
+):
+    """
+    Only Managers and Admins may perform
+    privileged ticket operations.
+    """
+
+    if current_user.role not in [
+        "Manager",
+        "Admin"
+    ]:
+        raise HTTPException(
+            status_code=403,
+            detail="Manager or Admin access required"
+        )
 
 
 # =====================================================
 # CREATE TICKET
+# Employee only
 # =====================================================
 
 @router.post(
@@ -114,25 +144,19 @@ def create_ticket(
         .first()
     )
 
-    # =================================================
-    # SLA INITIALIZATION
-    # =================================================
-
+    # Initialize SLA
     created_at = datetime.utcnow()
-
     priority = "Medium"
 
-    response_deadline, resolution_deadline = (
-        calculate_sla_deadlines(
-            priority,
-            created_at
-        )
+    (
+        response_deadline,
+        resolution_deadline
+    ) = calculate_sla_deadlines(
+        priority,
+        created_at
     )
 
-    # =================================================
-    # CREATE TICKET
-    # =================================================
-
+    # Create ticket
     ticket = Ticket(
         employee_id=current_user.id,
 
@@ -151,18 +175,18 @@ def create_ticket(
         created_at=created_at,
 
         response_deadline=response_deadline,
+        resolution_deadline=resolution_deadline,
 
-        resolution_deadline=resolution_deadline
+        is_archived=False,
+        archived_at=None,
+        archived_by=None
     )
 
     db.add(ticket)
     db.commit()
     db.refresh(ticket)
 
-    # =================================================
-    # NOTIFY ASSIGNED SUPPORT STAFF
-    # =================================================
-
+    # Notify assigned Support Staff
     if support_staff:
         create_notification(
             db=db,
@@ -179,7 +203,8 @@ def create_ticket(
 
 
 # =====================================================
-# GET TICKETS
+# GET ACTIVE TICKETS
+# Archived tickets are excluded
 # =====================================================
 
 @router.get(
@@ -190,56 +215,212 @@ def get_tickets(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    # Employee -> only their own tickets
+    # Employee: only their own active tickets
     if current_user.role == "Employee":
         return (
             db.query(Ticket)
             .filter(
-                Ticket.employee_id == current_user.id
+                Ticket.employee_id == current_user.id,
+                Ticket.is_archived == False
             )
+            .order_by(Ticket.id.desc())
             .all()
         )
 
-    # Support Staff -> only tickets assigned to them
+    # Support Staff: only tickets assigned to them
     if current_user.role == "Support Staff":
         return (
             db.query(Ticket)
             .filter(
-                Ticket.support_staff_id == current_user.id
+                Ticket.support_staff_id == current_user.id,
+                Ticket.is_archived == False
             )
+            .order_by(Ticket.id.desc())
             .all()
         )
 
-    # Manager/Admin -> all tickets
+    # Manager/Admin: all active tickets
     if current_user.role in [
         "Manager",
         "Admin"
     ]:
-        return db.query(Ticket).all()
+        return (
+            db.query(Ticket)
+            .filter(
+                Ticket.is_archived == False
+            )
+            .order_by(Ticket.id.desc())
+            .all()
+        )
 
-    return []
+    raise HTTPException(
+        status_code=403,
+        detail="You do not have permission to view tickets"
+    )
 
 
 # =====================================================
-# HELPER: MANAGER / ADMIN
+# GET ARCHIVED TICKETS
+# Manager / Admin only
 # =====================================================
 
-def check_manager_or_admin(
-    current_user: User
+@router.get(
+    "/archived",
+    response_model=list[TicketResponse]
+)
+def get_archived_tickets(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
 ):
-    if current_user.role not in [
-        "Manager",
-        "Admin"
+    check_manager_or_admin(current_user)
+
+    archived_tickets = (
+        db.query(Ticket)
+        .filter(
+            Ticket.is_archived == True
+        )
+        .order_by(
+            Ticket.archived_at.desc(),
+            Ticket.id.desc()
+        )
+        .all()
+    )
+
+    return archived_tickets
+
+
+# =====================================================
+# ARCHIVE TICKET
+# Manager / Admin only
+# =====================================================
+
+@router.put(
+    "/{ticket_id}/archive",
+    response_model=TicketResponse
+)
+def archive_ticket(
+    ticket_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    check_manager_or_admin(current_user)
+
+    ticket = (
+        db.query(Ticket)
+        .filter(
+            Ticket.id == ticket_id
+        )
+        .first()
+    )
+
+    if not ticket:
+        raise HTTPException(
+            status_code=404,
+            detail="Ticket not found"
+        )
+
+    if ticket.is_archived:
+        raise HTTPException(
+            status_code=400,
+            detail="Ticket is already archived"
+        )
+
+    # Only resolved or closed tickets may be archived
+    if ticket.status not in [
+        "Resolved",
+        "Closed"
     ]:
         raise HTTPException(
-            status_code=403,
-            detail="Manager or Admin access required"
+            status_code=400,
+            detail=(
+                "Only Resolved or Closed tickets "
+                "can be archived"
+            )
         )
+
+    ticket.is_archived = True
+    ticket.archived_at = datetime.utcnow()
+    ticket.archived_by = current_user.id
+
+    db.commit()
+    db.refresh(ticket)
+
+    # Notify the employee
+    create_notification(
+        db=db,
+        user_id=ticket.employee_id,
+        title="Ticket Archived",
+        message=(
+            f"Ticket #{ticket.id} "
+            f"has been archived."
+        ),
+        notification_type="ticket_archived"
+    )
+
+    return ticket
+
+
+# =====================================================
+# RESTORE TICKET
+# Manager / Admin only
+# =====================================================
+
+@router.put(
+    "/{ticket_id}/restore",
+    response_model=TicketResponse
+)
+def restore_ticket(
+    ticket_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    check_manager_or_admin(current_user)
+
+    ticket = (
+        db.query(Ticket)
+        .filter(
+            Ticket.id == ticket_id
+        )
+        .first()
+    )
+
+    if not ticket:
+        raise HTTPException(
+            status_code=404,
+            detail="Ticket not found"
+        )
+
+    if not ticket.is_archived:
+        raise HTTPException(
+            status_code=400,
+            detail="Ticket is not archived"
+        )
+
+    ticket.is_archived = False
+    ticket.archived_at = None
+    ticket.archived_by = None
+
+    db.commit()
+    db.refresh(ticket)
+
+    # Notify the employee
+    create_notification(
+        db=db,
+        user_id=ticket.employee_id,
+        title="Ticket Restored",
+        message=(
+            f"Ticket #{ticket.id} "
+            f"has been restored from the archive."
+        ),
+        notification_type="ticket_restored"
+    )
+
+    return ticket
 
 
 # =====================================================
 # ASSIGN / REASSIGN TICKET
-# Manager + Admin
+# Manager / Admin only
 # =====================================================
 
 @router.put(
@@ -268,6 +449,12 @@ def assign_ticket(
             detail="Ticket not found"
         )
 
+    if ticket.is_archived:
+        raise HTTPException(
+            status_code=400,
+            detail="Restore the ticket before assigning it"
+        )
+
     support_staff = (
         db.query(User)
         .filter(
@@ -289,7 +476,6 @@ def assign_ticket(
     db.commit()
     db.refresh(ticket)
 
-    # Notify Support Staff
     create_notification(
         db=db,
         user_id=support_staff.id,
@@ -306,7 +492,7 @@ def assign_ticket(
 
 # =====================================================
 # UPDATE STATUS
-# Admin + Manager + Assigned Support Staff
+# Admin / Manager / Assigned Support Staff
 # =====================================================
 
 @router.put(
@@ -346,15 +532,20 @@ def update_ticket_status(
             detail="Ticket not found"
         )
 
-    # Admin can update any ticket
-    if current_user.role == "Admin":
+    if ticket.is_archived:
+        raise HTTPException(
+            status_code=400,
+            detail="Restore the ticket before changing its status"
+        )
+
+    # Admin and Manager may update any active ticket
+    if current_user.role in [
+        "Admin",
+        "Manager"
+    ]:
         pass
 
-    # Manager can update any ticket
-    elif current_user.role == "Manager":
-        pass
-
-    # Support Staff can update only assigned tickets
+    # Support Staff may update assigned tickets
     elif (
         current_user.role == "Support Staff"
         and ticket.support_staff_id == current_user.id
@@ -370,10 +561,7 @@ def update_ticket_status(
             )
         )
 
-    # =================================================
-    # FIRST RESPONSE TRACKING
-    # =================================================
-
+    # First response tracking
     if (
         status in [
             "In Progress",
@@ -384,18 +572,17 @@ def update_ticket_status(
     ):
         ticket.first_response_at = datetime.utcnow()
 
-    # =================================================
-    # RESOLUTION TRACKING
-    # =================================================
+    # Resolution tracking
+    if status in [
+        "Resolved",
+        "Closed"
+    ]:
+        if ticket.resolved_at is None:
+            ticket.resolved_at = datetime.utcnow()
 
-    if (
-        status in [
-            "Resolved",
-            "Closed"
-        ]
-        and ticket.resolved_at is None
-    ):
-        ticket.resolved_at = datetime.utcnow()
+    else:
+        # Clear the resolution timestamp if reopened
+        ticket.resolved_at = None
 
     ticket.status = status
 
@@ -420,7 +607,7 @@ def update_ticket_status(
 
 # =====================================================
 # UPDATE PRIORITY
-# Admin + Manager
+# Manager / Admin only
 # =====================================================
 
 @router.put(
@@ -433,17 +620,7 @@ def update_ticket_priority(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    if current_user.role not in [
-        "Admin",
-        "Manager"
-    ]:
-        raise HTTPException(
-            status_code=403,
-            detail=(
-                "Only Admin or Manager can "
-                "change ticket priority"
-            )
-        )
+    check_manager_or_admin(current_user)
 
     allowed_priorities = [
         "Low",
@@ -472,12 +649,15 @@ def update_ticket_priority(
             detail="Ticket not found"
         )
 
+    if ticket.is_archived:
+        raise HTTPException(
+            status_code=400,
+            detail="Restore the ticket before changing its priority"
+        )
+
     ticket.priority = priority
 
-    # =================================================
-    # RECALCULATE SLA
-    # =================================================
-
+    # Recalculate SLA deadlines
     base_time = ticket.created_at or datetime.utcnow()
 
     (

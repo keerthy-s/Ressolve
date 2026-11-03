@@ -1,6 +1,35 @@
 import { useEffect, useRef, useState } from "react";
 import axios from "axios";
 
+
+function EscalationBadge({ ticket }) {
+  const level = Number(ticket?.escalation_level || 0);
+
+  if (level <= 0) return null;
+
+  return (
+    <span
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: "4px",
+        marginTop: "6px",
+        padding: "4px 8px",
+        borderRadius: "999px",
+        background: level >= 2 ? "#fee2e2" : "#ffedd5",
+        color: level >= 2 ? "#991b1b" : "#9a3412",
+        fontSize: "10px",
+        fontWeight: "700",
+        lineHeight: 1.2,
+        whiteSpace: "nowrap",
+      }}
+      title={`This ticket has been escalated to Level ${level}`}
+    >
+      ⚠ Escalated · Level {level}
+    </span>
+  );
+}
+
 function SupportDashboard({ onLogout }) {
   const [tickets, setTickets] = useState([]);
   const [activeSection, setActiveSection] = useState("dashboard");
@@ -118,7 +147,13 @@ function SupportDashboard({ onLogout }) {
         "new_ticket",
         "chat_message",
         "ticket_status",
-        "ticket_priority"
+        "ticket_priority",
+        "sla_response_warning",
+        "sla_response_breach",
+        "sla_resolution_warning",
+        "sla_resolution_breach",
+        "ticket_escalated_level_1",
+        "ticket_escalated_level_2"
       ];
 
       if (ticketNotificationTypes.includes(notification.notification_type)) {
@@ -1131,6 +1166,7 @@ function SupportDashboard({ onLogout }) {
                     <strong>
                       {ticket.title}
                     </strong>
+                    <EscalationBadge ticket={ticket} />
 
                     <span>
                       Ticket #{ticket.id}
@@ -1224,6 +1260,8 @@ function SupportDashboard({ onLogout }) {
 
                     <td>
                       {ticket.title}
+                      <br />
+                      <EscalationBadge ticket={ticket} />
                     </td>
 
                     <td>
@@ -1997,7 +2035,9 @@ function SupportDashboard({ onLogout }) {
                       No notifications yet
                     </div>
                   ) : (
-                    notifications.map((notification) => (
+                    notifications.map((notification) => {
+                      const isEscalationNotification = (notification.notification_type || "").startsWith("ticket_escalated_");
+                      return (
                       <div
                         key={notification.id}
                         onClick={() =>
@@ -2008,7 +2048,7 @@ function SupportDashboard({ onLogout }) {
                           borderBottom: "1px solid #f0f0f3",
                           background: notification.is_read
                             ? "#ffffff"
-                            : "#fff5fb",
+                            : isEscalationNotification ? "#fff7ed" : "#fff5fb",
                           cursor: "pointer",
                         }}
                       >
@@ -2026,7 +2066,7 @@ function SupportDashboard({ onLogout }) {
                               fontSize: "12px",
                             }}
                           >
-                            {notification.title}
+                            {isEscalationNotification ? "⚠ " : ""}{notification.title}
                           </strong>
 
                           {!notification.is_read && (
@@ -2054,7 +2094,8 @@ function SupportDashboard({ onLogout }) {
                           {notification.message}
                         </p>
                       </div>
-                    ))
+                      );
+                    })
                   )}
                 </div>
               )}
