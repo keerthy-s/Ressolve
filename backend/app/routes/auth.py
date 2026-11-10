@@ -49,11 +49,11 @@ def register(
             detail="Username or email already exists"
         )
 
-    if user_data.role == "Admin":
+    if user_data.role != "Employee":
         raise HTTPException(
-            status_code=403,
-            detail="Admin accounts cannot be created through public registration"
-        )
+        status_code=403,
+        detail="Only Employee accounts can be created through public registration"
+    )
 
     if user_data.professional_role_id is not None:
 

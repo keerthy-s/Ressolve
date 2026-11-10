@@ -767,7 +767,7 @@ function EmployeeDashboard({ onLogout }) {
           <div
             style={{
               paddingBottom: "18px",
-              borderBottom: "1px solid #e9eaee",
+              borderBottom: "1px solid #29364a",
               marginBottom: "18px",
             }}
           >
@@ -782,7 +782,7 @@ function EmployeeDashboard({ onLogout }) {
               <div>
                 <h2
                   style={{
-                    color: "#151822",
+                    color: "#f4f7fb",
                     fontSize: "20px",
                     marginBottom: "7px",
                   }}
@@ -793,7 +793,7 @@ function EmployeeDashboard({ onLogout }) {
 
                 <p
                   style={{
-                    color: "#858994",
+                    color: "#9aa7b8",
                     fontSize: "12px",
                     lineHeight: "1.6",
                   }}
@@ -836,7 +836,7 @@ function EmployeeDashboard({ onLogout }) {
               maxHeight: "500px",
               overflowY: "auto",
               padding: "10px 5px",
-              background: "#f7f8fb",
+              background: "#080c13",
               borderRadius: "12px",
             }}
           >
@@ -848,13 +848,13 @@ function EmployeeDashboard({ onLogout }) {
                   alignItems: "center",
                   justifyContent: "center",
                   flexDirection: "column",
-                  color: "#898c95",
+                  color: "#9aa7b8",
                 }}
               >
                 <div
                   style={{
                     fontSize: "38px",
-                    color: "#d12d91",
+                    color: "#d4ff24",
                     marginBottom: "12px",
                   }}
                 >
@@ -903,13 +903,13 @@ function EmployeeDashboard({ onLogout }) {
                           ? "16px 16px 4px 16px"
                           : "16px 16px 16px 4px",
                         background: isMine
-                          ? "linear-gradient(135deg, #b91978, #df2c96)"
-                          : "#ffffff",
+                          ? "linear-gradient(135deg, #1558c9, #2878f0)"
+                          : "#151e2b",
                         color: isMine
                           ? "#ffffff"
-                          : "#30333d",
+                          : "#f4f7fb",
                         boxShadow:
-                          "0 3px 10px rgba(25,27,35,0.06)",
+                          "0 3px 10px rgba(0,0,0,0.25)",
                       }}
                     >
                       <div
@@ -985,9 +985,9 @@ function EmployeeDashboard({ onLogout }) {
               style={{
                 marginTop: "12px",
                 padding: "12px",
-                border: "1px solid #e5e7ec",
+                border: "1px solid #29364a",
                 borderRadius: "10px",
-                background: "#fafbfc",
+                background: "#0d121c",
                 position: "relative",
               }}
             >
@@ -1002,8 +1002,8 @@ function EmployeeDashboard({ onLogout }) {
                   height: "25px",
                   border: "none",
                   borderRadius: "50%",
-                  background: "#eeeeee",
-                  color: "#555",
+                  background: "#29364a",
+                  color: "#f4f7fb",
                   cursor: "pointer",
                   fontSize: "16px",
                 }}
@@ -1039,7 +1039,7 @@ function EmployeeDashboard({ onLogout }) {
                 style={{
                   marginTop: "6px",
                   fontSize: "11px",
-                  color: "#777b85",
+                  color: "#9aa7b8",
                 }}
               >
                 {attachment.name}
@@ -1076,10 +1076,10 @@ function EmployeeDashboard({ onLogout }) {
                 width: "45px",
                 height: "45px",
                 flexShrink: 0,
-                border: "1px solid #d9dbe0",
+                border: "1px solid #29364a",
                 borderRadius: "50%",
-                background: "#ffffff",
-                color: "#c21b80",
+                background: "#151e2b",
+                color: "#d4ff24",
                 fontSize: "20px",
                 cursor: "pointer",
               }}
@@ -1097,9 +1097,11 @@ function EmployeeDashboard({ onLogout }) {
               style={{
                 flex: 1,
                 padding: "13px 15px",
-                border: "1px solid #d9dbe0",
+                border: "1px solid #29364a",
                 borderRadius: "24px",
                 outline: "none",
+                background: "#0d121c",
+                color: "#f4f7fb",
                 fontSize: "13px",
               }}
             />
@@ -1112,7 +1114,7 @@ function EmployeeDashboard({ onLogout }) {
                 border: "none",
                 borderRadius: "24px",
                 background:
-                  "linear-gradient(135deg, #b91978, #df2c96)",
+                  "linear-gradient(135deg, #1558c9, #2878f0)",
                 color: "#ffffff",
                 fontWeight: "600",
                 cursor: "pointer",

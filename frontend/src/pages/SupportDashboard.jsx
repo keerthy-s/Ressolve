@@ -460,7 +460,7 @@ function SupportDashboard({ onLogout }) {
                     <span
                       style={{
                         marginLeft: "auto",
-                        color: "#0f8a5a",
+                        color: "#d4ff24",
                         fontSize: "12px",
                         fontWeight: "600",
                       }}
@@ -481,7 +481,7 @@ function SupportDashboard({ onLogout }) {
                 alignItems: "center",
                 paddingBottom: "15px",
                 marginBottom: "14px",
-                borderBottom: "1px solid #e9eaee",
+                borderBottom: "1px solid #29364a",
               }}
             >
               <div>
@@ -489,7 +489,7 @@ function SupportDashboard({ onLogout }) {
                   style={{
                     margin: 0,
                     fontSize: "20px",
-                    color: "#151822",
+                    color: "#f4f7fb",
                   }}
                 >
                   {selectedManager.name}
@@ -498,13 +498,13 @@ function SupportDashboard({ onLogout }) {
                 <p
                   style={{
                     margin: "4px 0 0",
-                    color: "#858994",
+                    color: "#9aa7b8",
                     fontSize: "12px",
                   }}
                 >
                   {selectedManager.username}
                   {" · "}
-                  <span style={{ color: "#0f8a5a" }}>
+                  <span style={{ color: "#d4ff24" }}>
                     ● Online
                   </span>
                 </p>
@@ -528,9 +528,9 @@ function SupportDashboard({ onLogout }) {
                 height: "390px",
                 overflowY: "auto",
                 padding: "18px",
-                background: "#f5f7f8",
+                background: "#080c13",
                 borderRadius: "14px",
-                border: "1px solid #edf0f2",
+                border: "1px solid #29364a",
                 marginBottom: "14px",
               }}
             >
@@ -542,7 +542,7 @@ function SupportDashboard({ onLogout }) {
                     alignItems: "center",
                     justifyContent: "center",
                     flexDirection: "column",
-                    color: "#777",
+                    color: "#9aa7b8",
                   }}
                 >
                   <div
@@ -602,8 +602,8 @@ function SupportDashboard({ onLogout }) {
                           >
                             <span
                               style={{
-                                background: "#e8edf0",
-                                color: "#667781",
+                                background: "#151e2b",
+                                color: "#9aa7b8",
                                 fontSize: "11px",
                                 fontWeight: "600",
                                 padding:
@@ -639,9 +639,9 @@ function SupportDashboard({ onLogout }) {
                                 : "10px 10px 10px 3px",
                               background:
                                 isMine
-                                  ? "#d9fdd3"
-                                  : "#ffffff",
-                              color: "#111b21",
+                                  ? "linear-gradient(135deg, #1558c9, #2878f0)"
+                                  : "#151e2b",
+                              color: "#f4f7fb",
                               boxShadow:
                                 "0 1px 2px rgba(0,0,0,0.10)",
                             }}
@@ -652,7 +652,7 @@ function SupportDashboard({ onLogout }) {
                                   fontSize: "11px",
                                   fontWeight: "600",
                                   color:
-                                    "#0f7a4a",
+                                    "#d4ff24",
                                   marginBottom:
                                     "2px",
                                 }}
@@ -686,7 +686,7 @@ function SupportDashboard({ onLogout }) {
                                 style={{
                                   flexShrink: 0,
                                   fontSize: "9px",
-                                  color: "#667781",
+                                  color: "#9aa7b8",
                                   whiteSpace:
                                     "nowrap",
                                 }}
@@ -699,7 +699,7 @@ function SupportDashboard({ onLogout }) {
                                   <span
                                     style={{
                                       color:
-                                        "#0f8a5a",
+                                        "#d4ff24",
                                       fontWeight:
                                         "700",
                                       marginLeft:
@@ -743,10 +743,11 @@ function SupportDashboard({ onLogout }) {
                   padding: "0 13px",
                   borderRadius: "21px",
                   border:
-                    "1px solid #d8dee2",
+                    "1px solid #29364a",
                   outline: "none",
                   fontSize: "13px",
-                  background: "#f7f9fa",
+                  background: "#0d121c",
+                  color: "#f4f7fb",
                 }}
               />
 
@@ -760,8 +761,8 @@ function SupportDashboard({ onLogout }) {
                   border: "none",
                   borderRadius: "50%",
                   cursor: "pointer",
-                  background: "#0f8a5a",
-                  color: "#ffffff",
+                  background: "#d4ff24",
+                  color: "#151e2b",
                   fontSize: "18px",
                   fontWeight: "700",
                   display: "flex",
@@ -1294,7 +1295,7 @@ function SupportDashboard({ onLogout }) {
                           padding: "7px 10px",
                           border: "1px solid #d9dbe0",
                           borderRadius: "8px",
-                          background: "#ffffff",
+                          background: "#151e2b",
                           fontSize: "12px",
                           cursor: "pointer",
                           outline: "none",
@@ -1376,7 +1377,7 @@ function SupportDashboard({ onLogout }) {
             style={{
               paddingBottom: "18px",
               borderBottom:
-                "1px solid #e9eaee",
+                "1px solid #29364a",
               marginBottom: "18px",
             }}
           >
@@ -1395,7 +1396,7 @@ function SupportDashboard({ onLogout }) {
 
                 <h2
                   style={{
-                    color: "#151822",
+                    color: "#f4f7fb",
                     fontSize: "20px",
                     marginBottom: "7px",
                   }}
@@ -1406,7 +1407,7 @@ function SupportDashboard({ onLogout }) {
 
                 <p
                   style={{
-                    color: "#858994",
+                    color: "#9aa7b8",
                     fontSize: "12px",
                     lineHeight: "1.6",
                   }}
@@ -1454,7 +1455,7 @@ function SupportDashboard({ onLogout }) {
               maxHeight: "500px",
               overflowY: "auto",
               padding: "10px 5px",
-              background: "#f7f8fb",
+              background: "#080c13",
               borderRadius: "12px",
             }}
           >
@@ -1467,14 +1468,14 @@ function SupportDashboard({ onLogout }) {
                   alignItems: "center",
                   justifyContent: "center",
                   flexDirection: "column",
-                  color: "#898c95",
+                  color: "#9aa7b8",
                 }}
               >
 
                 <div
                   style={{
                     fontSize: "38px",
-                    color: "#d12d91",
+                    color: "#d4ff24",
                     marginBottom: "12px",
                   }}
                 >
@@ -1534,12 +1535,12 @@ function SupportDashboard({ onLogout }) {
                             : "16px 16px 16px 4px",
                         background:
                           isMine
-                            ? "linear-gradient(135deg, #b91978, #df2c96)"
-                            : "#ffffff",
+                            ? "linear-gradient(135deg, #1558c9, #2878f0)"
+                            : "#151e2b",
                         color:
                           isMine
                             ? "#ffffff"
-                            : "#30333d",
+                            : "#f4f7fb",
                         boxShadow:
                           "0 3px 10px rgba(25,27,35,0.06)",
                       }}
@@ -1632,9 +1633,9 @@ function SupportDashboard({ onLogout }) {
                 marginTop: "12px",
                 padding: "12px",
                 border:
-                  "1px solid #e5e7ec",
+                  "1px solid #29364a",
                 borderRadius: "10px",
-                background: "#fafbfc",
+                background: "#0d121c",
                 position: "relative",
               }}
             >
@@ -1650,8 +1651,8 @@ function SupportDashboard({ onLogout }) {
                   height: "25px",
                   border: "none",
                   borderRadius: "50%",
-                  background: "#eeeeee",
-                  color: "#555",
+                  background: "#29364a",
+                  color: "#f4f7fb",
                   cursor: "pointer",
                   fontSize: "16px",
                 }}
@@ -1687,7 +1688,7 @@ function SupportDashboard({ onLogout }) {
                 style={{
                   marginTop: "6px",
                   fontSize: "11px",
-                  color: "#777b85",
+                  color: "#9aa7b8",
                 }}
               >
                 {attachment.name}
@@ -1727,10 +1728,10 @@ function SupportDashboard({ onLogout }) {
                 height: "45px",
                 flexShrink: 0,
                 border:
-                  "1px solid #d9dbe0",
+                  "1px solid #29364a",
                 borderRadius: "50%",
-                background: "#ffffff",
-                color: "#c21b80",
+                background: "#151e2b",
+                color: "#d4ff24",
                 fontSize: "20px",
                 cursor: "pointer",
               }}
@@ -1751,10 +1752,12 @@ function SupportDashboard({ onLogout }) {
                 flex: 1,
                 padding: "13px 15px",
                 border:
-                  "1px solid #d9dbe0",
+                  "1px solid #29364a",
                 borderRadius: "24px",
                 outline: "none",
                 fontSize: "13px",
+                background: "#0d121c",
+                color: "#f4f7fb",
               }}
             />
 
@@ -1766,7 +1769,7 @@ function SupportDashboard({ onLogout }) {
                 border: "none",
                 borderRadius: "24px",
                 background:
-                  "linear-gradient(135deg, #b91978, #df2c96)",
+                  "linear-gradient(135deg, #1558c9, #2878f0)",
                 color: "#ffffff",
                 fontWeight: "600",
                 cursor: "pointer",

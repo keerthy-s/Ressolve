@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+import re
 
 from app.database import SessionLocal
 from app.models.user import User
@@ -28,12 +29,30 @@ class ChangePasswordRequest(BaseModel):
 
     current_password: str
 
-    new_password: str = Field(
-        min_length=8,
-        max_length=128
-    )
+    new_password: str = Field(min_length=8)
 
     confirm_password: str
+
+    @field_validator("new_password")
+    @classmethod
+    def validate_password(cls, value):
+
+        if len(value.encode("utf-8")) > 72:
+            raise ValueError("Password must not exceed 72 bytes")
+
+        if not re.search(r"[A-Z]", value):
+            raise ValueError("Password must contain an uppercase letter")
+
+        if not re.search(r"[a-z]", value):
+            raise ValueError("Password must contain a lowercase letter")
+
+        if not re.search(r"[0-9]", value):
+            raise ValueError("Password must contain a number")
+
+        if not re.search(r"[^A-Za-z0-9]", value):
+            raise ValueError("Password must contain a special character")
+
+        return value
 
 
 # =====================================================
@@ -198,6 +217,13 @@ def create_professional_role(
 
     db.refresh(new_role)
 
+    create_audit_log(
+        db=db,
+        user_id=current_user.id,
+        action="PROFESSIONAL_ROLE_CREATED",
+        details=f"Admin created professional role '{new_role.name}'"
+    )
+
     return new_role
 
 
@@ -228,7 +254,8 @@ def get_support_team(
     users = (
         db.query(User)
         .filter(
-            User.role == "Support Staff"
+            User.role == "Support Staff",
+            User.is_active.is_(True)
         )
         .order_by(
             User.name.asc()
@@ -564,11 +591,31 @@ def update_user_status(
             detail="Admin cannot change their own account status"
         )
 
+    old_status = user.is_active
+
+    if old_status == is_active:
+        raise HTTPException(
+            status_code=400,
+            detail="User already has this account status"
+        )
+
     user.is_active = is_active
 
     db.commit()
 
     db.refresh(user)
+
+    create_audit_log(
+        db=db,
+        user_id=current_user.id,
+        action="USER_STATUS_CHANGED",
+        details=(
+            f"Admin changed account status for "
+            f"'{user.username}' from "
+            f"{'Active' if old_status else 'Inactive'} to "
+            f"{'Active' if is_active else 'Inactive'}"
+        )
+    )
 
     return add_professional_role_name(
         [user],
@@ -634,11 +681,29 @@ def update_user_role(
             detail="Admin cannot remove their own Admin role"
         )
 
+    old_role = user.role
+
+    if old_role == role:
+        raise HTTPException(
+            status_code=400,
+            detail="User already has this system role"
+        )
+
     user.role = role
 
     db.commit()
 
     db.refresh(user)
+
+    create_audit_log(
+        db=db,
+        user_id=current_user.id,
+        action="USER_SYSTEM_ROLE_CHANGED",
+        details=(
+            f"Admin changed system role for "
+            f"'{user.username}' from '{old_role}' to '{role}'"
+        )
+    )
 
     return add_professional_role_name(
         [user],
@@ -683,11 +748,23 @@ def update_professional_role(
             detail="User not found"
         )
 
-    professional_role = None
+    old_professional_role_id = user.professional_role_id
+    old_professional_role = None
+
+    if old_professional_role_id is not None:
+        old_professional_role = (
+            db.query(ProfessionalRole)
+            .filter(
+                ProfessionalRole.id == old_professional_role_id
+            )
+            .first()
+        )
+
+    new_professional_role = None
 
     if professional_role_id is not None:
 
-        professional_role = (
+        new_professional_role = (
             db.query(ProfessionalRole)
             .filter(
                 ProfessionalRole.id == professional_role_id,
@@ -696,18 +773,46 @@ def update_professional_role(
             .first()
         )
 
-        if not professional_role:
+        if not new_professional_role:
 
             raise HTTPException(
                 status_code=404,
                 detail="Professional role not found"
             )
 
+    if old_professional_role_id == professional_role_id:
+        raise HTTPException(
+            status_code=400,
+            detail="User already has this professional role"
+        )
+
     user.professional_role_id = professional_role_id
 
     db.commit()
 
     db.refresh(user)
+
+    old_role_name = (
+        old_professional_role.name
+        if old_professional_role
+        else "None"
+    )
+    new_role_name = (
+        new_professional_role.name
+        if new_professional_role
+        else "None"
+    )
+
+    create_audit_log(
+        db=db,
+        user_id=current_user.id,
+        action="USER_PROFESSIONAL_ROLE_CHANGED",
+        details=(
+            f"Admin changed professional role for "
+            f"'{user.username}' from '{old_role_name}' "
+            f"to '{new_role_name}'"
+        )
+    )
 
     return add_professional_role_name(
         [user],

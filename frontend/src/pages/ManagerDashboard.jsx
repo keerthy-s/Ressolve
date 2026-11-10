@@ -2055,7 +2055,7 @@ const renderTeamChat = () => (
                     <span
                       style={{
                         marginLeft: "auto",
-                        color: "#0f8a5a",
+                        color: "#d4ff24",
                         fontSize: "12px",
                         fontWeight: "600",
                       }}
@@ -2076,7 +2076,7 @@ const renderTeamChat = () => (
                 alignItems: "center",
                 paddingBottom: "15px",
                 marginBottom: "14px",
-                borderBottom: "1px solid #e9eaee",
+                borderBottom: "1px solid #29364a",
               }}
             >
               <div>
@@ -2084,7 +2084,7 @@ const renderTeamChat = () => (
                   style={{
                     margin: 0,
                     fontSize: "20px",
-                    color: "#151822",
+                    color: "#f4f7fb",
                   }}
                 >
                   {selectedTeamMember.name}
@@ -2093,13 +2093,13 @@ const renderTeamChat = () => (
                 <p
                   style={{
                     margin: "4px 0 0",
-                    color: "#858994",
+                    color: "#9aa7b8",
                     fontSize: "12px",
                   }}
                 >
                   {selectedTeamMember.username}
                   {" · "}
-                  <span style={{ color: "#0f8a5a" }}>
+                  <span style={{ color: "#d4ff24" }}>
                     ● Online
                   </span>
                 </p>
@@ -2123,9 +2123,9 @@ const renderTeamChat = () => (
                 height: "390px",
                 overflowY: "auto",
                 padding: "18px",
-                background: "#f5f7f8",
+                background: "#080c13",
                 borderRadius: "14px",
-                border: "1px solid #edf0f2",
+                border: "1px solid #29364a",
                 marginBottom: "14px",
               }}
             >
@@ -2137,7 +2137,7 @@ const renderTeamChat = () => (
                     alignItems: "center",
                     justifyContent: "center",
                     flexDirection: "column",
-                    color: "#777",
+                    color: "#9aa7b8",
                   }}
                 >
                   <div
@@ -2197,8 +2197,8 @@ const renderTeamChat = () => (
                           >
                             <span
                               style={{
-                                background: "#e8edf0",
-                                color: "#667781",
+                                background: "#151e2b",
+                                color: "#9aa7b8",
                                 fontSize: "11px",
                                 fontWeight: "600",
                                 padding:
@@ -2234,9 +2234,9 @@ const renderTeamChat = () => (
                                 : "10px 10px 10px 3px",
                               background:
                                 isMine
-                                  ? "#d9fdd3"
-                                  : "#ffffff",
-                              color: "#111b21",
+                                  ? "linear-gradient(135deg, #1558c9, #2878f0)"
+                                  : "#151e2b",
+                              color: "#f4f7fb",
                               boxShadow:
                                 "0 1px 2px rgba(0,0,0,0.10)",
                             }}
@@ -2281,7 +2281,7 @@ const renderTeamChat = () => (
                                 style={{
                                   flexShrink: 0,
                                   fontSize: "9px",
-                                  color: "#667781",
+                                  color: "#9aa7b8",
                                   whiteSpace:
                                     "nowrap",
                                 }}
@@ -2338,10 +2338,11 @@ const renderTeamChat = () => (
                   padding: "0 13px",
                   borderRadius: "21px",
                   border:
-                    "1px solid #d8dee2",
+                    "1px solid #29364a",
                   outline: "none",
                   fontSize: "13px",
-                  background: "#f7f9fa",
+                  background: "#0d121c",
+                  color: "#f4f7fb",
                 }}
               />
 
@@ -2355,7 +2356,7 @@ const renderTeamChat = () => (
                   border: "none",
                   borderRadius: "50%",
                   cursor: "pointer",
-                  background: "#0f8a5a",
+                  background: "#1558c9",
                   color: "#ffffff",
                   fontSize: "18px",
                   fontWeight: "700",
@@ -2615,7 +2616,7 @@ const renderTeamChat = () => (
               maxHeight: "500px",
               overflowY: "auto",
               padding: "15px",
-              background: "#f8fafc",
+              background: "#080c13",
               borderRadius: "12px",
               marginBottom: "15px",
             }}
@@ -2626,7 +2627,7 @@ const renderTeamChat = () => (
                 style={{
                   textAlign: "center",
                   padding: "80px 20px",
-                  color: "#777",
+                  color: "#9aa7b8",
                 }}
               >
                 No messages yet.
@@ -2668,10 +2669,11 @@ const renderTeamChat = () => (
                           borderRadius: "12px",
                           background:
                             isMine
-                              ? "#dff4e8"
-                              : "white",
+                              ? "linear-gradient(135deg, #1558c9, #2878f0)"
+                              : "#151e2b",
+                          color: isMine ? "#ffffff" : "#f4f7fb",
                           boxShadow:
-                            "0 1px 4px rgba(0,0,0,0.08)",
+                            "0 1px 4px rgba(0,0,0,0.35)",
                         }}
                       >
 
@@ -2681,6 +2683,7 @@ const renderTeamChat = () => (
                             fontSize: "12px",
                             marginBottom:
                               "5px",
+                            color: isMine ? "#ffffff" : "#d4ff24",
                           }}
                         >
                           {
@@ -2773,7 +2776,9 @@ const renderTeamChat = () => (
                 padding: "12px",
                 borderRadius: "8px",
                 border:
-                  "1px solid #ddd",
+                  "1px solid #29364a",
+                background: "#0d121c",
+                color: "#f4f7fb",
               }}
             />
 

@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import axios from "axios";
 import ManagementGroupChat from "../ManagementGroupChat";
 
-
 function EscalationBadge({ ticket }) {
   const level = Number(ticket?.escalation_level || 0);
 
@@ -42,13 +41,11 @@ function AdminDashboard({ onLogout }) {
   const [auditLogs, setAuditLogs] = useState([]);
   const [activeSection, setActiveSection] = useState("dashboard");
   const [searchTerm, setSearchTerm] = useState("");
-  // Dedicated search for the Admin User Management table
   const [userSearchTerm, setUserSearchTerm] = useState("");
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [showNotifications, setShowNotifications] = useState(false);
 
-  // Admin-created account form in User Management
   const [showCreateUserForm, setShowCreateUserForm] = useState(false);
   const [createUserLoading, setCreateUserLoading] = useState(false);
   const [newUser, setNewUser] = useState({
@@ -61,7 +58,6 @@ function AdminDashboard({ onLogout }) {
   });
   const [newUserConfirmPassword, setNewUserConfirmPassword] = useState("");
 
-  // Ticket details and conversation
   const [selectedTicket, setSelectedTicket] = useState(null);
   const [ticketMessages, setTicketMessages] = useState([]);
   const [ticketMessageText, setTicketMessageText] = useState("");
@@ -69,6 +65,7 @@ function AdminDashboard({ onLogout }) {
   const [ticketAttachmentPreview, setTicketAttachmentPreview] = useState(null);
   const [zoomedImage, setZoomedImage] = useState(null);
   const ticketFileInputRef = useRef(null);
+  const ticketConversationRef = useRef(null);
 
   const handleLogout = () => {
     localStorage.removeItem("access_token");
@@ -79,10 +76,6 @@ function AdminDashboard({ onLogout }) {
   const getHeaders = () => ({
     Authorization: `Bearer ${localStorage.getItem("access_token")}`,
   });
-
-  // -------------------------------------------------
-  // NOTIFICATIONS
-  // -------------------------------------------------
 
   const fetchNotifications = async () => {
     try {
@@ -133,17 +126,18 @@ function AdminDashboard({ onLogout }) {
       if (!notification.is_read) {
         await markNotificationAsRead(notification.id);
       }
+
       setShowNotifications(false);
 
       const notificationText = [
         notification.title || "",
         notification.message || "",
       ].join(" ");
+
       const ticketIdMatch = notificationText.match(/ticket\s*#\s*(\d+)/i);
 
       if (ticketIdMatch) {
-        const ticketId = Number(ticketIdMatch[1]);
-        await openTicketById(ticketId);
+        await openTicketById(Number(ticketIdMatch[1]));
       }
     } catch (error) {
       console.error("Unable to open notification:", error);
@@ -162,14 +156,10 @@ function AdminDashboard({ onLogout }) {
         "http://127.0.0.1:8000/users/",
         { headers: getHeaders() }
       );
-
       setUsers(response.data);
     } catch (error) {
       console.error(error);
-      setMessage(
-        error.response?.data?.detail ||
-          "Unable to load users."
-      );
+      setMessage(error.response?.data?.detail || "Unable to load users.");
     }
   };
 
@@ -220,6 +210,7 @@ function AdminDashboard({ onLogout }) {
         professional_role_id: "",
         password: "",
       });
+
       setNewUserConfirmPassword("");
       setShowCreateUserForm(false);
       setMessage(`Account created successfully for ${cleanedUser.name}.`);
@@ -252,8 +243,7 @@ function AdminDashboard({ onLogout }) {
     } catch (error) {
       console.error(error);
       setMessage(
-        error.response?.data?.detail ||
-          "Unable to load professional roles."
+        error.response?.data?.detail || "Unable to load professional roles."
       );
     }
   };
@@ -264,20 +254,25 @@ function AdminDashboard({ onLogout }) {
         "http://127.0.0.1:8000/tickets/",
         { headers: getHeaders() }
       );
-
       setTickets(response.data);
     } catch (error) {
       console.error(error);
-      setMessage(
-        error.response?.data?.detail ||
-          "Unable to load tickets."
-      );
+      setMessage(error.response?.data?.detail || "Unable to load tickets.");
     }
   };
 
-  // -------------------------------------------------
-  // OPEN TICKET DETAILS AND CONVERSATION
-  // -------------------------------------------------
+  useEffect(() => {
+    if (activeSection !== "ticket-detail") return;
+
+    const frame = requestAnimationFrame(() => {
+      const conversation = ticketConversationRef.current;
+      if (conversation) {
+        conversation.scrollTop = conversation.scrollHeight;
+      }
+    });
+
+    return () => cancelAnimationFrame(frame);
+  }, [ticketMessages, activeSection]);
 
   const fetchTicketMessages = async (ticketId) => {
     try {
@@ -314,6 +309,7 @@ function AdminDashboard({ onLogout }) {
 
   const openTicketById = async (ticketId) => {
     const id = Number(ticketId);
+
     if (!Number.isInteger(id) || id <= 0) {
       setMessage("Invalid ticket reference.");
       return;
@@ -324,11 +320,17 @@ function AdminDashboard({ onLogout }) {
     if (!ticket) {
       try {
         const [activeResponse, archivedResponse] = await Promise.all([
-          axios.get("http://127.0.0.1:8000/tickets/", { headers: getHeaders() }),
-          axios.get("http://127.0.0.1:8000/tickets/archived", { headers: getHeaders() }),
+          axios.get("http://127.0.0.1:8000/tickets/", {
+            headers: getHeaders(),
+          }),
+          axios.get("http://127.0.0.1:8000/tickets/archived", {
+            headers: getHeaders(),
+          }),
         ]);
+
         setTickets(activeResponse.data);
         setArchivedTickets(archivedResponse.data);
+
         ticket = [...activeResponse.data, ...archivedResponse.data].find(
           (item) => Number(item.id) === id
         );
@@ -349,9 +351,11 @@ function AdminDashboard({ onLogout }) {
     setSelectedTicket(null);
     setTicketMessages([]);
     setTicketMessageText("");
+
     if (ticketAttachmentPreview) {
       URL.revokeObjectURL(ticketAttachmentPreview);
     }
+
     setTicketAttachment(null);
     setTicketAttachmentPreview(null);
     setActiveSection("tickets");
@@ -363,6 +367,7 @@ function AdminDashboard({ onLogout }) {
 
     const isImage = file.type.startsWith("image/");
     const isVideo = file.type.startsWith("video/");
+
     if (!isImage && !isVideo) {
       setMessage("Only image and video files are allowed.");
       event.target.value = "";
@@ -378,6 +383,7 @@ function AdminDashboard({ onLogout }) {
     if (ticketAttachmentPreview) {
       URL.revokeObjectURL(ticketAttachmentPreview);
     }
+
     setTicketAttachment(file);
     setTicketAttachmentPreview(URL.createObjectURL(file));
     setMessage("");
@@ -387,8 +393,10 @@ function AdminDashboard({ onLogout }) {
     if (ticketAttachmentPreview) {
       URL.revokeObjectURL(ticketAttachmentPreview);
     }
+
     setTicketAttachment(null);
     setTicketAttachmentPreview(null);
+
     if (ticketFileInputRef.current) {
       ticketFileInputRef.current.value = "";
     }
@@ -396,6 +404,7 @@ function AdminDashboard({ onLogout }) {
 
   const sendTicketMessage = async (event) => {
     event.preventDefault();
+
     if (!selectedTicket || (!ticketMessageText.trim() && !ticketAttachment)) {
       return;
     }
@@ -403,6 +412,7 @@ function AdminDashboard({ onLogout }) {
     try {
       const formData = new FormData();
       formData.append("content", ticketMessageText.trim());
+
       if (ticketAttachment) {
         formData.append("attachment", ticketAttachment);
       }
@@ -440,8 +450,7 @@ function AdminDashboard({ onLogout }) {
     } catch (error) {
       console.error("Unable to load archived tickets:", error);
       setMessage(
-        error.response?.data?.detail ||
-          "Unable to load archived tickets."
+        error.response?.data?.detail || "Unable to load archived tickets."
       );
     }
   };
@@ -498,23 +507,17 @@ function AdminDashboard({ onLogout }) {
   };
 
   const fetchAuditLogs = async () => {
-  try {
-    const response = await axios.get(
-      "http://127.0.0.1:8000/audit-logs/",
-      {
-        headers: getHeaders(),
-      }
-    );
-
-    setAuditLogs(response.data);
-  } catch (error) {
-    console.error(error);
-    setMessage(
-      error.response?.data?.detail ||
-        "Unable to load audit logs."
-    );
-  }
-};
+    try {
+      const response = await axios.get(
+        "http://127.0.0.1:8000/audit-logs/",
+        { headers: getHeaders() }
+      );
+      setAuditLogs(response.data);
+    } catch (error) {
+      console.error(error);
+      setMessage(error.response?.data?.detail || "Unable to load audit logs.");
+    }
+  };
 
   useEffect(() => {
     fetchUsers();
@@ -523,10 +526,7 @@ function AdminDashboard({ onLogout }) {
     fetchAuditLogs();
     fetchNotifications();
 
-    const notificationInterval = setInterval(
-      fetchNotifications,
-      10000
-    );
+    const notificationInterval = setInterval(fetchNotifications, 10000);
 
     return () => clearInterval(notificationInterval);
   }, []);
@@ -551,8 +551,7 @@ function AdminDashboard({ onLogout }) {
       fetchUsers();
     } catch (error) {
       setMessage(
-        error.response?.data?.detail ||
-          "Unable to update user status."
+        error.response?.data?.detail || "Unable to update user status."
       );
     }
   };
@@ -572,8 +571,7 @@ function AdminDashboard({ onLogout }) {
       fetchUsers();
     } catch (error) {
       setMessage(
-        error.response?.data?.detail ||
-          "Unable to update user role."
+        error.response?.data?.detail || "Unable to update user role."
       );
     }
   };
@@ -614,22 +612,20 @@ function AdminDashboard({ onLogout }) {
       );
 
       setMessage("Ticket status updated successfully.");
+
       if (selectedTicket && Number(selectedTicket.id) === Number(ticketId)) {
         setSelectedTicket((previous) => ({ ...previous, status }));
       }
+
       fetchTickets();
     } catch (error) {
       setMessage(
-        error.response?.data?.detail ||
-          "Unable to update ticket status."
+        error.response?.data?.detail || "Unable to update ticket status."
       );
     }
   };
 
-  const updateTicketPriority = async (
-    ticketId,
-    priority
-  ) => {
+  const updateTicketPriority = async (ticketId, priority) => {
     try {
       await axios.put(
         `http://127.0.0.1:8000/tickets/${ticketId}/priority`,
@@ -641,21 +637,20 @@ function AdminDashboard({ onLogout }) {
       );
 
       setMessage("Ticket priority updated successfully.");
+
       if (selectedTicket && Number(selectedTicket.id) === Number(ticketId)) {
         setSelectedTicket((previous) => ({ ...previous, priority }));
       }
+
       fetchTickets();
     } catch (error) {
       setMessage(
-        error.response?.data?.detail ||
-          "Unable to update ticket priority."
+        error.response?.data?.detail || "Unable to update ticket priority."
       );
     }
   };
 
   const filteredUsers = users.filter((user) => {
-    // Prefer the dedicated User Management search. The global search remains
-    // available as a fallback when the local search field is empty.
     const search = (userSearchTerm.trim() || searchTerm.trim()).toLowerCase();
 
     if (!search) return true;
@@ -674,12 +669,10 @@ function AdminDashboard({ onLogout }) {
     const search = searchTerm.toLowerCase();
 
     return (
-      ticket.title.toLowerCase().includes(search) ||
+      String(ticket.title || "").toLowerCase().includes(search) ||
       String(ticket.id).includes(search) ||
       String(ticket.employee_id).includes(search) ||
-      (ticket.category || "")
-        .toLowerCase()
-        .includes(search)
+      String(ticket.category || "").toLowerCase().includes(search)
     );
   });
 
@@ -688,20 +681,16 @@ function AdminDashboard({ onLogout }) {
 
     return (
       String(ticket.id).includes(search) ||
-      (ticket.title || "").toLowerCase().includes(search) ||
+      String(ticket.title || "").toLowerCase().includes(search) ||
       String(ticket.employee_id ?? "").toLowerCase().includes(search) ||
-      (ticket.category || "").toLowerCase().includes(search) ||
-      (ticket.status || "").toLowerCase().includes(search) ||
-      (ticket.priority || "").toLowerCase().includes(search)
+      String(ticket.category || "").toLowerCase().includes(search) ||
+      String(ticket.status || "").toLowerCase().includes(search) ||
+      String(ticket.priority || "").toLowerCase().includes(search)
     );
   });
 
   const totalUsers = users.length;
-
-  const activeUsers = users.filter(
-    (user) => user.is_active
-  ).length;
-
+  const activeUsers = users.filter((user) => user.is_active).length;
   const totalTickets = tickets.length;
 
   const openTickets = tickets.filter(
@@ -712,9 +701,7 @@ function AdminDashboard({ onLogout }) {
   ).length;
 
   const resolvedTickets = tickets.filter(
-    (ticket) =>
-      ticket.status === "Resolved" ||
-      ticket.status === "Closed"
+    (ticket) => ticket.status === "Resolved" || ticket.status === "Closed"
   ).length;
 
   const employeeCount = users.filter(
@@ -814,9 +801,7 @@ function AdminDashboard({ onLogout }) {
             <strong>{activeUsers}</strong>
             <small>
               {totalUsers > 0
-                ? `${Math.round(
-                    (activeUsers / totalUsers) * 100
-                  )}% of users`
+                ? `${Math.round((activeUsers / totalUsers) * 100)}% of users`
                 : "0% of users"}
             </small>
           </div>
@@ -827,9 +812,7 @@ function AdminDashboard({ onLogout }) {
           <div className="stat-content">
             <span>Open Tickets</span>
             <strong>{openTickets}</strong>
-            <small>
-              {resolvedTickets} resolved / closed
-            </small>
+            <small>{resolvedTickets} resolved / closed</small>
           </div>
         </div>
       </div>
@@ -846,9 +829,7 @@ function AdminDashboard({ onLogout }) {
           <div className="ticket-chart">
             <div className="chart-y-labels">
               <span>{totalTickets}</span>
-              <span>
-                {Math.ceil(totalTickets / 2)}
-              </span>
+              <span>{Math.ceil(totalTickets / 2)}</span>
               <span>0</span>
             </div>
 
@@ -866,9 +847,8 @@ function AdminDashboard({ onLogout }) {
                         12,
                         totalTickets
                           ? (tickets.filter(
-                              (t) =>
-                                !t.status ||
-                                t.status === "Open"
+                              (ticket) =>
+                                !ticket.status || ticket.status === "Open"
                             ).length /
                               totalTickets) *
                               150
@@ -887,9 +867,7 @@ function AdminDashboard({ onLogout }) {
                         12,
                         totalTickets
                           ? (tickets.filter(
-                              (t) =>
-                                t.status ===
-                                "In Progress"
+                              (ticket) => ticket.status === "In Progress"
                             ).length /
                               totalTickets) *
                               150
@@ -908,9 +886,7 @@ function AdminDashboard({ onLogout }) {
                         12,
                         totalTickets
                           ? (tickets.filter(
-                              (t) =>
-                                t.status ===
-                                "Resolved"
+                              (ticket) => ticket.status === "Resolved"
                             ).length /
                               totalTickets) *
                               150
@@ -929,8 +905,7 @@ function AdminDashboard({ onLogout }) {
                         12,
                         totalTickets
                           ? (tickets.filter(
-                              (t) =>
-                                t.status === "Closed"
+                              (ticket) => ticket.status === "Closed"
                             ).length /
                               totalTickets) *
                               150
@@ -977,10 +952,10 @@ function AdminDashboard({ onLogout }) {
               className="donut-chart"
               style={{
                 background: `conic-gradient(
-                  #d12d91 0deg ${adminCount * 360 / Math.max(totalUsers, 1)}deg,
-                  #ec78b8 ${adminCount * 360 / Math.max(totalUsers, 1)}deg ${(adminCount + managerCount) * 360 / Math.max(totalUsers, 1)}deg,
-                  #f4b4d5 ${(adminCount + managerCount) * 360 / Math.max(totalUsers, 1)}deg ${(adminCount + managerCount + supportCount) * 360 / Math.max(totalUsers, 1)}deg,
-                  #f5e7ef ${(adminCount + managerCount + supportCount) * 360 / Math.max(totalUsers, 1)}deg 360deg
+                  #2878f0 0deg ${(adminCount * 360) / Math.max(totalUsers, 1)}deg,
+                  #d4ff24 ${(adminCount * 360) / Math.max(totalUsers, 1)}deg ${((adminCount + managerCount) * 360) / Math.max(totalUsers, 1)}deg,
+                  #35c98a ${((adminCount + managerCount) * 360) / Math.max(totalUsers, 1)}deg ${((adminCount + managerCount + supportCount) * 360) / Math.max(totalUsers, 1)}deg,
+                  #8493a8 ${((adminCount + managerCount + supportCount) * 360) / Math.max(totalUsers, 1)}deg 360deg
                 )`,
               }}
             >
@@ -1044,9 +1019,7 @@ function AdminDashboard({ onLogout }) {
           </div>
 
           {tickets.length === 0 ? (
-            <div className="empty-mini">
-              No tickets available.
-            </div>
+            <div className="empty-mini">No tickets available.</div>
           ) : (
             <div className="mini-table">
               <div className="mini-table-head">
@@ -1057,29 +1030,18 @@ function AdminDashboard({ onLogout }) {
               </div>
 
               {tickets.slice(0, 5).map((ticket) => (
-                <div
-                  className="mini-table-row"
-                  key={ticket.id}
-                >
+                <div className="mini-table-row" key={ticket.id}>
                   <span>#{ticket.id}</span>
                   <span>{ticket.title}</span>
 
                   <span>
-                    <b
-                      className={getPriorityClass(
-                        ticket.priority
-                      )}
-                    >
+                    <b className={getPriorityClass(ticket.priority)}>
                       {ticket.priority || "Medium"}
                     </b>
                   </span>
 
                   <span>
-                    <b
-                      className={getStatusClass(
-                        ticket.status
-                      )}
-                    >
+                    <b className={getStatusClass(ticket.status)}>
                       {ticket.status || "Open"}
                     </b>
                   </span>
@@ -1105,19 +1067,12 @@ function AdminDashboard({ onLogout }) {
           </div>
 
           {users.length === 0 ? (
-            <div className="empty-mini">
-              No users available.
-            </div>
+            <div className="empty-mini">No users available.</div>
           ) : (
             <div className="recent-users">
               {users.slice(-5).reverse().map((user) => (
-                <div
-                  className="recent-user"
-                  key={user.id}
-                >
-                  <div className="user-avatar">
-                    {getInitials(user.name)}
-                  </div>
+                <div className="recent-user" key={user.id}>
+                  <div className="user-avatar">{getInitials(user.name)}</div>
 
                   <div className="user-details">
                     <strong>{user.name}</strong>
@@ -1131,9 +1086,7 @@ function AdminDashboard({ onLogout }) {
                         : "small-status inactive"
                     }
                   >
-                    {user.is_active
-                      ? "Active"
-                      : "Inactive"}
+                    {user.is_active ? "Active" : "Inactive"}
                   </span>
                 </div>
               ))}
@@ -1146,11 +1099,21 @@ function AdminDashboard({ onLogout }) {
 
   const renderUsers = () => (
     <>
-      <div className="page-heading" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "16px", flexWrap: "wrap" }}>
+      <div
+        className="page-heading"
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          gap: "16px",
+          flexWrap: "wrap",
+        }}
+      >
         <div>
           <h1>User Management</h1>
           <p>Manage registered users and access levels</p>
         </div>
+
         <button
           type="button"
           onClick={() => {
@@ -1205,6 +1168,7 @@ function AdminDashboard({ onLogout }) {
           >
             ⌕
           </span>
+
           <input
             type="search"
             value={userSearchTerm}
@@ -1232,6 +1196,7 @@ function AdminDashboard({ onLogout }) {
               event.currentTarget.style.background = "#faf9f5";
             }}
           />
+
           {userSearchTerm && (
             <button
               type="button"
@@ -1257,6 +1222,7 @@ function AdminDashboard({ onLogout }) {
             </button>
           )}
         </div>
+
         <span
           style={{
             marginLeft: "auto",
@@ -1270,65 +1236,80 @@ function AdminDashboard({ onLogout }) {
       </div>
 
       {showCreateUserForm && (
-        <div className="glass-card" style={{ marginBottom: "20px", padding: "24px" }}>
+        <div
+          className="glass-card"
+          style={{ marginBottom: "20px", padding: "24px" }}
+        >
           <div style={{ marginBottom: "18px" }}>
-            <h2 style={{ margin: 0, fontSize: "19px", color: "#34352d" }}>Create New Account</h2>
+            <h2 style={{ margin: 0, fontSize: "19px", color: "#34352d" }}>
+              Create New Account
+            </h2>
             <p style={{ margin: "6px 0 0", color: "#888575", fontSize: "13px" }}>
               Create a login account and assign its system and professional roles.
             </p>
           </div>
 
           <form onSubmit={handleCreateUser}>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: "15px" }}>
-              <label style={{ display: "flex", flexDirection: "column", gap: "7px", fontSize: "12px", fontWeight: "650", color: "#555548" }}>
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
+                gap: "15px",
+              }}
+            >
+              <label className="admin-form-label">
                 Full Name
                 <input
                   type="text"
                   value={newUser.name}
-                  onChange={(e) => updateNewUserField("name", e.target.value)}
+                  onChange={(event) =>
+                    updateNewUserField("name", event.target.value)
+                  }
                   placeholder="Enter full name"
                   autoComplete="name"
                   required
                   maxLength={150}
-                  style={{ padding: "11px 12px", border: "1px solid #e3ddcf", borderRadius: "9px", background: "#fff", font: "inherit", fontWeight: "400" }}
                 />
               </label>
 
-              <label style={{ display: "flex", flexDirection: "column", gap: "7px", fontSize: "12px", fontWeight: "650", color: "#555548" }}>
+              <label className="admin-form-label">
                 Username
                 <input
                   type="text"
                   value={newUser.username}
-                  onChange={(e) => updateNewUserField("username", e.target.value)}
+                  onChange={(event) =>
+                    updateNewUserField("username", event.target.value)
+                  }
                   placeholder="Choose a username"
                   autoComplete="username"
                   required
                   maxLength={100}
-                  style={{ padding: "11px 12px", border: "1px solid #e3ddcf", borderRadius: "9px", background: "#fff", font: "inherit", fontWeight: "400" }}
                 />
               </label>
 
-              <label style={{ display: "flex", flexDirection: "column", gap: "7px", fontSize: "12px", fontWeight: "650", color: "#555548" }}>
+              <label className="admin-form-label">
                 Email Address
                 <input
                   type="email"
                   value={newUser.email}
-                  onChange={(e) => updateNewUserField("email", e.target.value)}
+                  onChange={(event) =>
+                    updateNewUserField("email", event.target.value)
+                  }
                   placeholder="name@example.com"
                   autoComplete="email"
                   required
                   maxLength={254}
-                  style={{ padding: "11px 12px", border: "1px solid #e3ddcf", borderRadius: "9px", background: "#fff", font: "inherit", fontWeight: "400" }}
                 />
               </label>
 
-              <label style={{ display: "flex", flexDirection: "column", gap: "7px", fontSize: "12px", fontWeight: "650", color: "#555548" }}>
+              <label className="admin-form-label">
                 System Role
                 <select
                   value={newUser.role}
-                  onChange={(e) => updateNewUserField("role", e.target.value)}
+                  onChange={(event) =>
+                    updateNewUserField("role", event.target.value)
+                  }
                   required
-                  style={{ padding: "11px 12px", border: "1px solid #e3ddcf", borderRadius: "9px", background: "#fff", font: "inherit", fontWeight: "400" }}
                 >
                   <option value="Employee">Employee</option>
                   <option value="Support Staff">Support Staff</option>
@@ -1337,71 +1318,91 @@ function AdminDashboard({ onLogout }) {
                 </select>
               </label>
 
-              <label style={{ display: "flex", flexDirection: "column", gap: "7px", fontSize: "12px", fontWeight: "650", color: "#555548" }}>
+              <label className="admin-form-label">
                 Professional Role (Optional)
                 <select
                   value={newUser.professional_role_id}
-                  onChange={(e) => updateNewUserField("professional_role_id", e.target.value)}
-                  style={{ padding: "11px 12px", border: "1px solid #e3ddcf", borderRadius: "9px", background: "#fff", font: "inherit", fontWeight: "400" }}
+                  onChange={(event) =>
+                    updateNewUserField(
+                      "professional_role_id",
+                      event.target.value
+                    )
+                  }
                 >
                   <option value="">Not assigned</option>
                   {professionalRoles.map((professionalRole) => (
-                    <option key={professionalRole.id} value={professionalRole.id}>
+                    <option
+                      key={professionalRole.id}
+                      value={professionalRole.id}
+                    >
                       {professionalRole.name}
                     </option>
                   ))}
                 </select>
               </label>
 
-              <label style={{ display: "flex", flexDirection: "column", gap: "7px", fontSize: "12px", fontWeight: "650", color: "#555548" }}>
+              <label className="admin-form-label">
                 Initial Password
                 <input
                   type="password"
                   value={newUser.password}
-                  onChange={(e) => updateNewUserField("password", e.target.value)}
+                  onChange={(event) =>
+                    updateNewUserField("password", event.target.value)
+                  }
                   placeholder="At least 8 characters"
                   autoComplete="new-password"
                   required
                   minLength={8}
                   maxLength={128}
-                  style={{ padding: "11px 12px", border: "1px solid #e3ddcf", borderRadius: "9px", background: "#fff", font: "inherit", fontWeight: "400" }}
                 />
               </label>
 
-              <label style={{ display: "flex", flexDirection: "column", gap: "7px", fontSize: "12px", fontWeight: "650", color: "#555548" }}>
+              <label className="admin-form-label">
                 Confirm Password
                 <input
                   type="password"
                   value={newUserConfirmPassword}
-                  onChange={(e) => setNewUserConfirmPassword(e.target.value)}
+                  onChange={(event) =>
+                    setNewUserConfirmPassword(event.target.value)
+                  }
                   placeholder="Re-enter initial password"
                   autoComplete="new-password"
                   required
                   minLength={8}
                   maxLength={128}
-                  style={{ padding: "11px 12px", border: "1px solid #e3ddcf", borderRadius: "9px", background: "#fff", font: "inherit", fontWeight: "400" }}
                 />
               </label>
             </div>
 
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "20px", flexWrap: "wrap" }}>
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "flex-end",
+                gap: "10px",
+                marginTop: "20px",
+                flexWrap: "wrap",
+              }}
+            >
               <button
                 type="button"
                 onClick={() => {
                   setShowCreateUserForm(false);
-                  setNewUser({ name: "", username: "", email: "", role: "Employee", professional_role_id: "", password: "" });
+                  setNewUser({
+                    name: "",
+                    username: "",
+                    email: "",
+                    role: "Employee",
+                    professional_role_id: "",
+                    password: "",
+                  });
                   setNewUserConfirmPassword("");
                 }}
                 disabled={createUserLoading}
-                style={{ border: "1px solid #ded8ca", borderRadius: "9px", padding: "10px 16px", background: "#fff", color: "#555548", cursor: "pointer", fontWeight: "600" }}
               >
                 Cancel
               </button>
-              <button
-                type="submit"
-                disabled={createUserLoading}
-                style={{ border: "none", borderRadius: "9px", padding: "10px 18px", background: "#687744", color: "#fff", cursor: createUserLoading ? "wait" : "pointer", fontWeight: "700", opacity: createUserLoading ? 0.7 : 1 }}
-              >
+
+              <button type="submit" disabled={createUserLoading}>
                 {createUserLoading ? "Creating Account..." : "Create Account"}
               </button>
             </div>
@@ -1439,7 +1440,6 @@ function AdminDashboard({ onLogout }) {
                         <div className="user-avatar">
                           {getInitials(user.name)}
                         </div>
-
                         <strong>{user.name}</strong>
                       </div>
                     </td>
@@ -1450,39 +1450,23 @@ function AdminDashboard({ onLogout }) {
                     <td>
                       <select
                         value={user.role}
-                        onChange={(e) =>
-                          updateRole(
-                            user.id,
-                            e.target.value
-                          )
+                        onChange={(event) =>
+                          updateRole(user.id, event.target.value)
                         }
-                        disabled={
-                          user.username === "admin"
-                        }
+                        disabled={user.username === "admin"}
                       >
-                        <option value="Employee">
-                          Employee
-                        </option>
-                        <option value="Support Staff">
-                          Support Staff
-                        </option>
-                        <option value="Manager">
-                          Manager
-                        </option>
-                        <option value="Admin">
-                          Admin
-                        </option>
+                        <option value="Employee">Employee</option>
+                        <option value="Support Staff">Support Staff</option>
+                        <option value="Manager">Manager</option>
+                        <option value="Admin">Admin</option>
                       </select>
                     </td>
 
                     <td>
                       <select
                         value={user.professional_role_id ?? ""}
-                        onChange={(e) =>
-                          updateProfessionalRole(
-                            user.id,
-                            e.target.value
-                          )
+                        onChange={(event) =>
+                          updateProfessionalRole(user.id, event.target.value)
                         }
                       >
                         <option value="">Not assigned</option>
@@ -1505,17 +1489,13 @@ function AdminDashboard({ onLogout }) {
                             : "small-status inactive"
                         }
                       >
-                        {user.is_active
-                          ? "Active"
-                          : "Inactive"}
+                        {user.is_active ? "Active" : "Inactive"}
                       </span>
                     </td>
 
                     <td>
                       {user.username === "admin" ? (
-                        <span className="protected">
-                          Protected
-                        </span>
+                        <span className="protected">Protected</span>
                       ) : (
                         <button
                           className={
@@ -1524,15 +1504,10 @@ function AdminDashboard({ onLogout }) {
                               : "table-action activate"
                           }
                           onClick={() =>
-                            updateStatus(
-                              user.id,
-                              !user.is_active
-                            )
+                            updateStatus(user.id, !user.is_active)
                           }
                         >
-                          {user.is_active
-                            ? "Deactivate"
-                            : "Activate"}
+                          {user.is_active ? "Deactivate" : "Activate"}
                         </button>
                       )}
                     </td>
@@ -1581,70 +1556,41 @@ function AdminDashboard({ onLogout }) {
                 {filteredTickets.map((ticket) => (
                   <tr key={ticket.id}>
                     <td>
-                      <strong>
-                        #{ticket.id}
-                      </strong>
+                      <strong>#{ticket.id}</strong>
                       <br />
-                      <span className="ticket-title">
-                        {ticket.title}
-                      </span>
+                      <span className="ticket-title">{ticket.title}</span>
                       <br />
                       <EscalationBadge ticket={ticket} />
                     </td>
 
                     <td>{ticket.employee_id}</td>
-
-                    <td>
-                      {ticket.category || "Not assigned"}
-                    </td>
+                    <td>{ticket.category || "Not assigned"}</td>
 
                     <td>
                       <select
-                        value={
-                          ticket.priority || "Medium"
-                        }
-                        onChange={(e) =>
-                          updateTicketPriority(
-                            ticket.id,
-                            e.target.value
-                          )
+                        value={ticket.priority || "Medium"}
+                        onChange={(event) =>
+                          updateTicketPriority(ticket.id, event.target.value)
                         }
                       >
                         <option value="Low">Low</option>
-                        <option value="Medium">
-                          Medium
-                        </option>
-                        <option value="High">
-                          High
-                        </option>
-                        <option value="Critical">
-                          Critical
-                        </option>
+                        <option value="Medium">Medium</option>
+                        <option value="High">High</option>
+                        <option value="Critical">Critical</option>
                       </select>
                     </td>
 
                     <td>
                       <select
-                        value={
-                          ticket.status || "Open"
-                        }
-                        onChange={(e) =>
-                          updateTicketStatus(
-                            ticket.id,
-                            e.target.value
-                          )
+                        value={ticket.status || "Open"}
+                        onChange={(event) =>
+                          updateTicketStatus(ticket.id, event.target.value)
                         }
                       >
                         <option value="Open">Open</option>
-                        <option value="In Progress">
-                          In Progress
-                        </option>
-                        <option value="Resolved">
-                          Resolved
-                        </option>
-                        <option value="Closed">
-                          Closed
-                        </option>
+                        <option value="In Progress">In Progress</option>
+                        <option value="Resolved">Resolved</option>
+                        <option value="Closed">Closed</option>
                       </select>
                     </td>
 
@@ -1653,8 +1599,15 @@ function AdminDashboard({ onLogout }) {
                         {ticket.description}
                       </span>
                     </td>
+
                     <td>
-                      <div style={{ display: "flex", gap: "7px", flexWrap: "wrap" }}>
+                      <div
+                        style={{
+                          display: "flex",
+                          gap: "7px",
+                          flexWrap: "wrap",
+                        }}
+                      >
                         <button
                           type="button"
                           onClick={() => openTicket(ticket)}
@@ -1670,11 +1623,14 @@ function AdminDashboard({ onLogout }) {
                         >
                           Open Ticket
                         </button>
+
                         {canManageArchive &&
                           ["Resolved", "Closed"].includes(ticket.status) && (
                             <button
                               type="button"
-                              onClick={() => requestArchiveAction("archive", ticket)}
+                              onClick={() =>
+                                requestArchiveAction("archive", ticket)
+                              }
                               style={{
                                 border: "none",
                                 borderRadius: "7px",
@@ -1699,123 +1655,335 @@ function AdminDashboard({ onLogout }) {
       </div>
     </>
   );
-  // -------------------------------------------------
-  // TICKET DETAILS AND CONVERSATION
-  // -------------------------------------------------
 
   const renderTicketDetails = () => {
     if (!selectedTicket) {
       return (
         <div className="glass-card">
           <p>No ticket selected.</p>
-          <button type="button" onClick={() => navigate("tickets")}>Back to Tickets</button>
+          <button
+            type="button"
+            onClick={() => setActiveSection("tickets")}
+          >
+            Back to Tickets
+          </button>
         </div>
       );
     }
 
     return (
-      <>
-        <div className="page-heading" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "15px" }}>
+      <div
+        className="admin-ticket-detail-layout"
+        style={{
+          height: "calc(100vh - 105px)",
+          minHeight: "0",
+          display: "flex",
+          flexDirection: "column",
+          gap: "8px",
+          overflow: "hidden",
+        }}
+      >
+        <div
+          className="page-heading"
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: "15px",
+            marginBottom: 0,
+            flex: "0 0 auto",
+          }}
+        >
           <div>
             <h1>Ticket #{selectedTicket.id}</h1>
             <p>{selectedTicket.title}</p>
           </div>
+
           <button
             type="button"
             onClick={returnToTicketList}
-            style={{ border: "1px solid #ded8ca", borderRadius: "9px", padding: "10px 16px", background: "#fff", color: "#4b493f", cursor: "pointer", fontWeight: "650" }}
+            style={{
+              border: "1px solid #ded8ca",
+              borderRadius: "9px",
+              padding: "10px 16px",
+              background: "#fff",
+              color: "#4b493f",
+              cursor: "pointer",
+              fontWeight: "650",
+            }}
           >
             ← Back to Tickets
           </button>
         </div>
 
-        <div className="glass-card" style={{ marginBottom: "18px" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "15px", flexWrap: "wrap" }}>
+        <div
+          className="glass-card"
+          style={{
+            marginBottom: 0,
+            padding: "10px 18px",
+            flex: "0 0 auto",
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: "12px",
+              flexWrap: "wrap",
+            }}
+          >
             <div style={{ minWidth: "220px", flex: 1 }}>
-              <h2 style={{ margin: "0 0 8px", color: "#302f28" }}>{selectedTicket.title}</h2>
-              <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap", marginBottom: "12px" }}>
-                <span className={getPriorityClass(selectedTicket.priority)}>{selectedTicket.priority || "Medium"}</span>
-                <span className={getStatusClass(selectedTicket.status)}>{selectedTicket.status || "Open"}</span>
-                <EscalationBadge ticket={selectedTicket} />
+              <h2 style={{ margin: "0 0 5px", color: "#f4f7fb", fontSize: "19px" }}>
+                {selectedTicket.title}
+              </h2>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "9px",
+                  flexWrap: "wrap",
+                  marginBottom: 0,
+                  color: "#d4ff24",
+                  fontSize: "13px",
+                  fontWeight: "700",
+                }}
+              >
+                <span>
+                  Employee: {selectedTicket.employee_name || selectedTicket.employee?.name || users.find((user) => Number(user.id) === Number(selectedTicket.employee_id))?.name || `User #${selectedTicket.employee_id}`}
+                </span>
               </div>
-              <p style={{ margin: 0, color: "#625f53", lineHeight: 1.65, whiteSpace: "pre-wrap" }}>
-                {selectedTicket.description || "No description provided."}
-              </p>
             </div>
-            <div style={{ minWidth: "210px", display: "grid", gap: "8px", fontSize: "12px", color: "#666456" }}>
-              <div><strong>Employee ID:</strong> {selectedTicket.employee_id}</div>
-              <div><strong>Support Staff ID:</strong> {selectedTicket.support_staff_id || "Not assigned"}</div>
-              <div><strong>Category:</strong> {selectedTicket.category || "Not assigned"}</div>
-              <div><strong>Created:</strong> {selectedTicket.created_at ? new Date(selectedTicket.created_at).toLocaleString("en-IN") : "—"}</div>
-            </div>
-          </div>
 
-          <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", marginTop: "18px", paddingTop: "15px", borderTop: "1px solid #eee8da" }}>
-            <label style={{ display: "flex", alignItems: "center", gap: "7px", fontSize: "12px", fontWeight: "650", color: "#666456" }}>
-              Status
-              <select
-                value={selectedTicket.status || "Open"}
-                onChange={(event) => updateTicketStatus(selectedTicket.id, event.target.value)}
-              >
-                <option value="Open">Open</option>
-                <option value="In Progress">In Progress</option>
-                <option value="Resolved">Resolved</option>
-                <option value="Closed">Closed</option>
-              </select>
-            </label>
-            <label style={{ display: "flex", alignItems: "center", gap: "7px", fontSize: "12px", fontWeight: "650", color: "#666456" }}>
-              Priority
-              <select
-                value={selectedTicket.priority || "Medium"}
-                onChange={(event) => updateTicketPriority(selectedTicket.id, event.target.value)}
-              >
-                <option value="Low">Low</option>
-                <option value="Medium">Medium</option>
-                <option value="High">High</option>
-                <option value="Critical">Critical</option>
-              </select>
-            </label>
+            <div
+              style={{
+                flex: "0 0 auto",
+                color: "#9aa7b8",
+                fontSize: "12px",
+                textAlign: "right",
+                whiteSpace: "nowrap",
+              }}
+            >
+              <strong style={{ color: "#cbd5e1" }}>Created:</strong>{" "}
+              {selectedTicket.created_at
+                ? new Date(selectedTicket.created_at).toLocaleString("en-IN")
+                : "—"}
+            </div>
           </div>
         </div>
 
-        <div className="glass-card">
-          <div className="section-heading">
+        <div
+          className="glass-card"
+          style={{
+            flex: "1 1 auto",
+            minHeight: 0,
+            display: "flex",
+            flexDirection: "column",
+            padding: "16px 18px",
+            overflow: "hidden",
+          }}
+        >
+          <div
+            className="section-heading"
+            style={{ marginBottom: "8px", flex: "0 0 auto" }}
+          >
             <div>
               <h2>Ticket Conversation</h2>
-              <p>Messages between the employee, assigned support staff, management and Admin.</p>
+              <p>
+                Messages between the employee, assigned support staff,
+                management and Admin.
+              </p>
             </div>
-            <button type="button" className="view-all" onClick={() => fetchTicketMessages(selectedTicket.id)}>↻ Refresh</button>
+
+            <button
+              type="button"
+              className="view-all"
+              onClick={() => fetchTicketMessages(selectedTicket.id)}
+            >
+              ↻ Refresh
+            </button>
           </div>
 
-          <div style={{ minHeight: "260px", maxHeight: "480px", overflowY: "auto", padding: "16px", background: "#f7f5ee", border: "1px solid #e8e2d5", borderRadius: "12px", marginBottom: "14px" }}>
+          <div
+            ref={ticketConversationRef}
+            style={{
+              flex: "1 1 auto",
+              minHeight: 0,
+              overflowY: "auto",
+              padding: "28px",
+              background: "#080c13",
+              border: "1px solid #29364a",
+              borderRadius: "12px",
+              marginBottom: "12px",
+              overscrollBehavior: "contain",
+            }}
+          >
             {ticketMessages.length === 0 ? (
-              <div style={{ textAlign: "center", padding: "75px 15px", color: "#888575", fontSize: "13px" }}>
+              <div
+                style={{
+                  textAlign: "center",
+                  padding: "75px 15px",
+                  color: "#9aa7b8",
+                  fontSize: "13px",
+                }}
+              >
                 No messages in this ticket yet.
               </div>
             ) : (
               ticketMessages.map((chatMessage) => {
-                const isMine = Number(chatMessage.user_id) === Number(localStorage.getItem("user_id"));
+                const isMine =
+                  Number(chatMessage.user_id) ===
+                  Number(localStorage.getItem("user_id"));
+
                 const attachmentUrl = chatMessage.attachment_url
                   ? `http://127.0.0.1:8000${chatMessage.attachment_url}`
                   : null;
+
+                const senderName = chatMessage.sender_name || "User";
+                const senderInitials = senderName
+                  .split(/\\s+/)
+                  .filter(Boolean)
+                  .slice(0, 2)
+                  .map((part) => part[0]?.toUpperCase())
+                  .join("");
+
+                const messageDate = chatMessage.created_at || chatMessage.sent_at;
+                const messageTime = messageDate
+                  ? new Date(messageDate).toLocaleString([], {
+                      day: "2-digit",
+                      month: "2-digit",
+                      year: "numeric",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })
+                  : "";
+
                 return (
-                  <div key={chatMessage.id} style={{ display: "flex", justifyContent: isMine ? "flex-end" : "flex-start", marginBottom: "12px" }}>
-                    <div style={{ maxWidth: "75%", minWidth: "90px", padding: "11px 14px", borderRadius: isMine ? "13px 4px 13px 13px" : "4px 13px 13px 13px", background: isMine ? "#e9eddf" : "#ffffff", border: "1px solid #e8e2d7", boxShadow: "0 1px 4px rgba(0,0,0,0.04)" }}>
-                      <strong style={{ display: "block", fontSize: "11px", color: "#53633a", marginBottom: "5px" }}>{chatMessage.sender_name || "User"}</strong>
+                  <div
+                    key={chatMessage.id}
+                    style={{
+                      display: "flex",
+                      alignItems: "flex-start",
+                      gap: "12px",
+                      width: "100%",
+                      marginBottom: "16px",
+                      padding: "2px 4px",
+                      textAlign: "left",
+                      boxSizing: "border-box",
+                    }}
+                  >
+                    <div
+                      aria-hidden="true"
+                      style={{
+                        flex: "0 0 38px",
+                        width: "38px",
+                        height: "38px",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        borderRadius: "50%",
+                        background: isMine ? "#18365d" : "#192536",
+                        border: "1px solid #2b405b",
+                        color: isMine ? "#d4ff24" : "#9fc4ff",
+                        fontSize: "13px",
+                        fontWeight: 750,
+                        marginTop: "2px",
+                      }}
+                    >
+                      {senderInitials || "U"}
+                    </div>
+
+                    <div style={{ minWidth: 0, flex: "1 1 auto" }}>
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "baseline",
+                          flexWrap: "wrap",
+                          columnGap: "9px",
+                          rowGap: "2px",
+                          marginBottom: "3px",
+                        }}
+                      >
+                        <strong
+                          style={{
+                            color: isMine ? "#d4ff24" : "#eaf1fb",
+                            fontSize: "14px",
+                            fontWeight: 700,
+                          }}
+                        >
+                          {senderName}
+                        </strong>
+                        {messageTime && (
+                          <span
+                            style={{
+                              color: "#8493a8",
+                              fontSize: "11px",
+                              fontWeight: 400,
+                            }}
+                          >
+                            {messageTime}
+                          </span>
+                        )}
+                      </div>
+
                       {chatMessage.content && (
-                        <div style={{ fontSize: "13px", color: "#424238", lineHeight: 1.55, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{chatMessage.content}</div>
+                        <div
+                          style={{
+                            display: "inline-block",
+                            width: "fit-content",
+                            maxWidth: "min(620px, 100%)",
+                            marginTop: "4px",
+                            padding: "8px 11px",
+                            borderRadius: "4px 12px 12px 12px",
+                            background: isMine ? "linear-gradient(135deg, #1558c9, #216de0)" : "#182231",
+                            border: isMine ? "1px solid #2878f0" : "1px solid #29364a",
+                            boxShadow: "0 2px 8px rgba(0, 0, 0, 0.16)",
+                            fontSize: "13px",
+                            fontWeight: 400,
+                            color: "#f4f7fb",
+                            lineHeight: 1.45,
+                            whiteSpace: "pre-wrap",
+                            overflowWrap: "anywhere",
+                            boxSizing: "border-box",
+                            verticalAlign: "top",
+                          }}
+                        >
+                          {chatMessage.content}
+                        </div>
                       )}
-                      {attachmentUrl && chatMessage.attachment_type === "image" && (
-                        <img
-                          src={attachmentUrl}
-                          alt="Ticket attachment"
-                          onClick={() => setZoomedImage(attachmentUrl)}
-                          style={{ display: "block", maxWidth: "280px", maxHeight: "260px", objectFit: "contain", marginTop: "8px", borderRadius: "8px", cursor: "zoom-in" }}
-                        />
-                      )}
-                      {attachmentUrl && chatMessage.attachment_type === "video" && (
-                        <video src={attachmentUrl} controls style={{ display: "block", maxWidth: "300px", maxHeight: "260px", marginTop: "8px", borderRadius: "8px" }} />
-                      )}
+
+                      {attachmentUrl &&
+                        chatMessage.attachment_type === "image" && (
+                          <img
+                            src={attachmentUrl}
+                            alt="Ticket attachment"
+                            onClick={() => setZoomedImage(attachmentUrl)}
+                            style={{
+                              display: "block",
+                              maxWidth: "420px",
+                              maxHeight: "360px",
+                              objectFit: "contain",
+                              marginTop: "8px",
+                              borderRadius: "8px",
+                              cursor: "zoom-in",
+                            }}
+                          />
+                        )}
+
+                      {attachmentUrl &&
+                        chatMessage.attachment_type === "video" && (
+                          <video
+                            src={attachmentUrl}
+                            controls
+                            style={{
+                              display: "block",
+                              maxWidth: "440px",
+                              maxHeight: "360px",
+                              marginTop: "8px",
+                              borderRadius: "8px",
+                            }}
+                          />
+                        )}
                     </div>
                   </div>
                 );
@@ -1823,14 +1991,41 @@ function AdminDashboard({ onLogout }) {
             )}
           </div>
 
-          <form onSubmit={sendTicketMessage} style={{ display: "flex", gap: "9px", alignItems: "flex-end", flexWrap: "wrap" }}>
+          <form
+            onSubmit={sendTicketMessage}
+            style={{
+              display: "flex",
+              gap: "9px",
+              alignItems: "flex-end",
+              flexWrap: "nowrap",
+              flex: "0 0 auto",
+            }}
+          >
             <textarea
               value={ticketMessageText}
               onChange={(event) => setTicketMessageText(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.shiftKey) {
+                  event.preventDefault();
+                  event.currentTarget.form?.requestSubmit();
+                }
+              }}
               placeholder="Write a message in this ticket..."
               rows={2}
-              style={{ flex: "1 1 280px", minHeight: "48px", padding: "12px 14px", border: "1px solid #e3ddcf", borderRadius: "10px", background: "#faf9f5", resize: "vertical", fontFamily: "inherit", fontSize: "13px" }}
+              style={{
+                flex: "1 1 280px",
+                minHeight: "48px",
+                padding: "12px 14px",
+                border: "1px solid #29364a",
+                borderRadius: "10px",
+                background: "#0d121c",
+                color: "#f4f7fb",
+                resize: "none",
+                fontFamily: "inherit",
+                fontSize: "13px",
+              }}
             />
+
             <input
               ref={ticketFileInputRef}
               type="file"
@@ -1838,30 +2033,85 @@ function AdminDashboard({ onLogout }) {
               onChange={handleTicketAttachmentChange}
               style={{ display: "none" }}
             />
+
             <button
               type="button"
               onClick={() => ticketFileInputRef.current?.click()}
-              style={{ border: "1px solid #ded8ca", borderRadius: "9px", padding: "12px 14px", background: "#fff", color: "#53633a", cursor: "pointer", fontWeight: "650" }}
+              style={{
+                border: "1px solid #2878f0",
+                borderRadius: "9px",
+                padding: "12px 14px",
+                background: "#151e2b",
+                color: "#d4ff24",
+                cursor: "pointer",
+                fontWeight: "650",
+              }}
             >
               + Attach
             </button>
+
             <button
               type="submit"
               disabled={!ticketMessageText.trim() && !ticketAttachment}
-              style={{ border: "none", borderRadius: "9px", padding: "13px 20px", background: "#687744", color: "#fff", cursor: "pointer", fontWeight: "700", opacity: (!ticketMessageText.trim() && !ticketAttachment) ? 0.55 : 1 }}
+              style={{
+                border: "none",
+                borderRadius: "9px",
+                padding: "13px 20px",
+                background: "linear-gradient(135deg, #1558c9, #2878f0)",
+                color: "#ffffff",
+                cursor: "pointer",
+                fontWeight: "700",
+                opacity:
+                  !ticketMessageText.trim() && !ticketAttachment ? 0.55 : 1,
+              }}
             >
               Send
             </button>
           </form>
 
           {ticketAttachmentPreview && (
-            <div style={{ display: "flex", alignItems: "center", gap: "12px", marginTop: "12px", padding: "10px", background: "#f7f5ee", borderRadius: "9px" }}>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "12px",
+                marginTop: "12px",
+                padding: "10px",
+                background: "#151e2b",
+                border: "1px solid #29364a",
+                borderRadius: "9px",
+              }}
+            >
               {ticketAttachment?.type.startsWith("image/") ? (
-                <img src={ticketAttachmentPreview} alt="Attachment preview" style={{ width: "70px", height: "60px", objectFit: "cover", borderRadius: "7px" }} />
+                <img
+                  src={ticketAttachmentPreview}
+                  alt="Attachment preview"
+                  style={{
+                    width: "70px",
+                    height: "60px",
+                    objectFit: "cover",
+                    borderRadius: "7px",
+                  }}
+                />
               ) : (
-                <span style={{ fontSize: "12px", color: "#666456" }}>{ticketAttachment?.name}</span>
+                <span style={{ fontSize: "12px", color: "#cbd5e1" }}>
+                  {ticketAttachment?.name}
+                </span>
               )}
-              <button type="button" onClick={removeTicketAttachment} style={{ border: "none", background: "transparent", color: "#a33f31", cursor: "pointer", fontWeight: "650" }}>Remove attachment</button>
+
+              <button
+                type="button"
+                onClick={removeTicketAttachment}
+                style={{
+                  border: "none",
+                  background: "transparent",
+                  color: "#d4ff24",
+                  cursor: "pointer",
+                  fontWeight: "650",
+                }}
+              >
+                Remove attachment
+              </button>
             </div>
           )}
         </div>
@@ -1869,12 +2119,31 @@ function AdminDashboard({ onLogout }) {
         {zoomedImage && (
           <div
             onClick={() => setZoomedImage(null)}
-            style={{ position: "fixed", inset: 0, zIndex: 4000, background: "rgba(0,0,0,0.82)", display: "flex", alignItems: "center", justifyContent: "center", padding: "25px", cursor: "zoom-out" }}
+            style={{
+              position: "fixed",
+              inset: 0,
+              zIndex: 4000,
+              background: "rgba(0,0,0,0.82)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              padding: "25px",
+              cursor: "zoom-out",
+            }}
           >
-            <img src={zoomedImage} alt="Full-size ticket attachment" style={{ maxWidth: "92vw", maxHeight: "92vh", objectFit: "contain", borderRadius: "10px" }} />
+            <img
+              src={zoomedImage}
+              alt="Full-size ticket attachment"
+              style={{
+                maxWidth: "92vw",
+                maxHeight: "92vh",
+                objectFit: "contain",
+                borderRadius: "10px",
+              }}
+            />
           </div>
         )}
-      </>
+      </div>
     );
   };
 
@@ -1885,6 +2154,7 @@ function AdminDashboard({ onLogout }) {
           <h1>Archived Tickets</h1>
           <p>Review and restore resolved or closed tickets.</p>
         </div>
+
         <button
           type="button"
           onClick={fetchArchivedTickets}
@@ -1937,6 +2207,7 @@ function AdminDashboard({ onLogout }) {
                   <th>Action</th>
                 </tr>
               </thead>
+
               <tbody>
                 {filteredArchivedTickets.map((ticket) => (
                   <tr key={ticket.id}>
@@ -1990,549 +2261,380 @@ function AdminDashboard({ onLogout }) {
   );
 
   const renderAuditLogs = () => (
-  <>
-    <div className="page-heading">
-      <div>
-        <h1>Audit Logs</h1>
-        <p>Track important activities in the Ressolve system</p>
-      </div>
-    </div>
-
-    <div className="glass-card">
-      {auditLogs.length === 0 ? (
-        <div className="empty-state">
-          <div>▤</div>
-          <h2>No audit logs</h2>
-          <p>No activities have been recorded yet.</p>
-        </div>
-      ) : (
-        <div className="table-wrapper">
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>ID</th>
-                <th>User ID</th>
-                <th>Action</th>
-                <th>Details</th>
-                <th>Date & Time</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {auditLogs.map((log) => (
-                <tr key={log.id}>
-                  <td>#{log.id}</td>
-                  <td>{log.user_id || "System"}</td>
-                  <td>
-                    <strong>{log.action}</strong>
-                  </td>
-                  <td>
-                    {log.details || "No details"}
-                  </td>
-                  <td>
-                    {log.created_at
-                      ? new Date(
-                          log.created_at
-                        ).toLocaleString("en-IN")
-                      : "-"}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
-  </>
-);
-  const renderPlaceholder = (title, icon) => (
     <>
       <div className="page-heading">
         <div>
-          <h1>{title}</h1>
-          <p>Manage the Ressolve platform</p>
+          <h1>Audit Logs</h1>
+          <p>Track important activities in the Ressolve system</p>
         </div>
       </div>
 
-      <div className="glass-card empty-state">
-        <div className="empty-large-icon">
-          {icon}
-        </div>
-        <h2>{title}</h2>
-        <p>
-          This section will be developed as we continue
-          building Ressolve.
-        </p>
+      <div className="glass-card">
+        {auditLogs.length === 0 ? (
+          <div className="empty-state">
+            <div>◷</div>
+            <h2>No audit logs available</h2>
+            <p>System activities will appear here.</p>
+          </div>
+        ) : (
+          <div className="table-wrapper">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>User</th>
+                  <th>Action</th>
+                  <th>Details</th>
+                  <th>Date and Time</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {auditLogs.map((log) => (
+                  <tr key={log.id}>
+                    <td>
+                      {log.user_name || log.username || log.user_id || "System"}
+                    </td>
+                    <td>{log.action || "Activity"}</td>
+                    <td>{log.details || log.description || "—"}</td>
+                    <td>
+                      {log.created_at
+                        ? new Date(log.created_at).toLocaleString("en-IN")
+                        : "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </>
   );
 
+  const renderNotifications = () => (
+    <>
+      <div className="page-heading">
+        <div>
+          <h1>Notifications</h1>
+          <p>Stay updated on activity across Ressolve.</p>
+        </div>
+
+        <button
+          type="button"
+          onClick={markAllNotificationsAsRead}
+          disabled={unreadCount === 0}
+        >
+          Mark all as read
+        </button>
+      </div>
+
+      <div className="glass-card">
+        {notifications.length === 0 ? (
+          <div className="empty-state">
+            <div>♧</div>
+            <h2>No notifications</h2>
+            <p>You are all caught up.</p>
+          </div>
+        ) : (
+          <div className="notification-list">
+            {notifications.map((notification) => (
+              <button
+                type="button"
+                key={notification.id}
+                onClick={() => handleNotificationClick(notification)}
+                className={`notification-item ${
+                  notification.is_read ? "read" : "unread"
+                }`}
+              >
+                <div>
+                  <strong>{notification.title || "Notification"}</strong>
+                  <p>{notification.message}</p>
+                  <small>
+                    {notification.created_at
+                      ? new Date(notification.created_at).toLocaleString(
+                          "en-IN"
+                        )
+                      : ""}
+                  </small>
+                </div>
+                {!notification.is_read && <span>New</span>}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </>
+  );
+
+  const renderManagementChat = () => (
+    <div className="management-chat-section">
+      <div className="page-heading">
+        <div>
+          <h1>Management Group Chat</h1>
+          <p>Communication between Admins and Managers.</p>
+        </div>
+      </div>
+      <ManagementGroupChat />
+    </div>
+  );
+
   const renderContent = () => {
     switch (activeSection) {
+      case "dashboard":
+        return renderDashboard();
       case "users":
         return renderUsers();
-
       case "tickets":
         return renderTickets();
-
       case "ticket-detail":
         return renderTicketDetails();
-
       case "archive":
         return renderArchive();
-
       case "audit":
         return renderAuditLogs();
-
+      case "notifications":
+        return renderNotifications();
       case "management-chat":
-        return (
-          <ManagementGroupChat
-            onTicketClick={(ticketId) => openTicketById(ticketId)}
-          />
-        );
-
-      case "settings":
-        return renderPlaceholder("Settings", "⚙");
-
+        return renderManagementChat();
       default:
         return renderDashboard();
     }
   };
 
-  const navigate = (section) => {
-    setActiveSection(section);
-    setMessage("");
-    setSearchTerm("");
-  };
-
   return (
-    <div className="admin-layout">
-      <aside className="sidebar">
+    <div className="admin-dashboard">
+      <aside className="admin-sidebar">
         <div className="sidebar-brand">
-          <div className="brand-mark">R</div>
-
-          <div>
-            <h1>Ressolve</h1>
-            <span>Admin Panel</span>
-          </div>
+          <h2>Ressolve</h2>
+          <span>ADMIN PANEL</span>
         </div>
 
         <nav className="sidebar-nav">
           <button
-            className={
-              activeSection === "dashboard"
-                ? "nav-item active"
-                : "nav-item"
-            }
-            onClick={() => navigate("dashboard")}
+            className={activeSection === "dashboard" ? "active" : ""}
+            onClick={() => setActiveSection("dashboard")}
           >
-            <span className="nav-icon">▦</span>
+            <span>▦</span>
             Dashboard
           </button>
 
           <button
-            className={
-              activeSection === "users"
-                ? "nav-item active"
-                : "nav-item"
-            }
-            onClick={() => navigate("users")}
+            className={activeSection === "users" ? "active" : ""}
+            onClick={() => setActiveSection("users")}
           >
-            <span className="nav-icon">♟</span>
-            Users
+            <span>♟</span>
+            User Management
           </button>
 
           <button
-            className={
-              activeSection === "tickets"
-                ? "nav-item active"
-                : "nav-item"
-            }
-            onClick={() => navigate("tickets")}
+            className={activeSection === "tickets" ? "active" : ""}
+            onClick={() => {
+              setActiveSection("tickets");
+              fetchTickets();
+            }}
           >
-            <span className="nav-icon">▱</span>
-            Tickets
+            <span>▱</span>
+            Ticket Management
           </button>
 
           <button
-            className={
-              activeSection === "management-chat"
-                ? "nav-item active"
-                : "nav-item"
-            }
-            onClick={() => navigate("management-chat")}
+            className={activeSection === "archive" ? "active" : ""}
+            onClick={() => {
+              setActiveSection("archive");
+              fetchArchivedTickets();
+            }}
           >
-            <span className="nav-icon">✉</span>
-            Management Chat
+            <span>▣</span>
+            Archived Tickets
           </button>
 
-          {canManageArchive && (
-            <button
-              className={
-                activeSection === "archive"
-                  ? "nav-item active"
-                  : "nav-item"
-              }
-              onClick={async () => {
-                navigate("archive");
-                await fetchArchivedTickets();
-              }}
-            >
-              <span className="nav-icon">▣</span>
-              Archive
-            </button>
-          )}
-
           <button
-            className={
-              activeSection === "audit"
-                ? "nav-item active"
-                : "nav-item"
-            }
-            onClick={() => navigate("audit")}
+            className={activeSection === "audit" ? "active" : ""}
+            onClick={() => {
+              setActiveSection("audit");
+              fetchAuditLogs();
+            }}
           >
-            <span className="nav-icon">▤</span>
+            <span>◷</span>
             Audit Logs
           </button>
 
           <button
-            className={
-              activeSection === "settings"
-                ? "nav-item active"
-                : "nav-item"
-            }
-            onClick={() => navigate("settings")}
+            className={activeSection === "notifications" ? "active" : ""}
+            onClick={() => {
+              setActiveSection("notifications");
+              fetchNotifications();
+            }}
           >
-            <span className="nav-icon">⚙</span>
-            Settings
+            <span>♧</span>
+            Notifications
+            {unreadCount > 0 && (
+              <span className="sidebar-notification-count">
+                {unreadCount}
+              </span>
+            )}
+          </button>
+
+          <button
+            className={activeSection === "management-chat" ? "active" : ""}
+            onClick={() => setActiveSection("management-chat")}
+          >
+            <span>▤</span>
+            Management Chat
           </button>
         </nav>
 
-        <div className="sidebar-footer">
-          <div className="sidebar-divider"></div>
-
-          <button
-            className="logout-button"
-            onClick={handleLogout}
-          >
-            <span className="nav-icon">↪</span>
+        <div className="sidebar-bottom">
+          <button onClick={handleLogout}>
+            <span>↪</span>
             Logout
           </button>
-
-          <p className="sidebar-slogan">
-            Resolve Today
-            <br />
-            for a Better Tomorrow
-          </p>
         </div>
       </aside>
 
       <main className="admin-main">
-        <header className="topbar">
-          <div className="search-box">
+        <header className="admin-topbar">
+          <div className="topbar-search">
             <span>⌕</span>
-
             <input
-              type="text"
-              placeholder="Search users, tickets, or anything..."
+              type="search"
+              placeholder="Search tickets..."
               value={searchTerm}
-              onChange={(e) =>
-                setSearchTerm(e.target.value)
-              }
+              onChange={(event) => setSearchTerm(event.target.value)}
             />
           </div>
 
-          <div className="topbar-right">
-            <div style={{ position: "relative" }}>
-              <button
-                type="button"
-                className="notification-button"
-                title="Notifications"
-                onClick={() => setShowNotifications((current) => !current)}
-                style={{ position: "relative" }}
-              >
-                ♧
-                {unreadCount > 0 && (
-                  <span
-                    style={{
-                      position: "absolute",
-                      top: "-5px",
-                      right: "-5px",
-                      minWidth: "18px",
-                      height: "18px",
-                      padding: "0 4px",
-                      borderRadius: "20px",
-                      background: "#dc2626",
-                      color: "#ffffff",
-                      fontSize: "10px",
-                      fontWeight: "700",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    {unreadCount > 99 ? "99+" : unreadCount}
-                  </span>
-                )}
-              </button>
-
-              {showNotifications && (
-                <div
-                  style={{
-                    position: "absolute",
-                    top: "48px",
-                    right: "0",
-                    width: "350px",
-                    maxHeight: "420px",
-                    overflowY: "auto",
-                    background: "#ffffff",
-                    border: "1px solid #e5e6eb",
-                    borderRadius: "14px",
-                    boxShadow: "0 15px 40px rgba(20,22,30,0.15)",
-                    zIndex: 5000,
-                  }}
-                >
-                  <div
-                    style={{
-                      padding: "15px 17px",
-                      borderBottom: "1px solid #eeeeee",
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                    }}
-                  >
-                    <strong style={{ fontSize: "14px", color: "#171923" }}>
-                      Notifications
-                    </strong>
-                    {unreadCount > 0 && (
-                      <button
-                        type="button"
-                        onClick={markAllNotificationsAsRead}
-                        style={{
-                          border: "none",
-                          background: "none",
-                          color: "#0f7a4a",
-                          fontSize: "11px",
-                          fontWeight: "600",
-                          cursor: "pointer",
-                        }}
-                      >
-                        Mark all as read
-                      </button>
-                    )}
-                  </div>
-
-                  {notifications.length === 0 ? (
-                    <div style={{ padding: "35px 20px", textAlign: "center", color: "#8a8d96", fontSize: "12px" }}>
-                      No notifications
-                    </div>
-                  ) : (
-                    notifications.map((notification) => {
-                      const notificationType = notification.notification_type || "";
-                      const isEscalationNotification = notificationType.startsWith("ticket_escalated_");
-                      const isSlaNotification = notificationType.startsWith("sla_") || isEscalationNotification;
-                      return (
-                        <button
-                          type="button"
-                          key={notification.id}
-                          onClick={() => handleNotificationClick(notification)}
-                          style={{
-                            display: "block",
-                            width: "100%",
-                            textAlign: "left",
-                            padding: "14px 17px",
-                            border: "none",
-                            borderBottom: "1px solid #f0f0f2",
-                            cursor: "pointer",
-                            background: notification.is_read ? "#ffffff" : "#f0fdf4",
-                          }}
-                        >
-                          <strong style={{ display: "block", fontSize: "12px", color: isSlaNotification ? "#b45309" : "#252832" }}>
-                            {isSlaNotification ? "⚠ " : ""}{notification.title}
-                          </strong>
-                          <p style={{ margin: "6px 0 0", fontSize: "11px", lineHeight: "1.5", color: "#777b85" }}>
-                            {notification.message}
-                          </p>
-                          {notification.created_at && (
-                            <small style={{ display: "block", marginTop: "6px", color: "#999" }}>
-                              {new Date(notification.created_at).toLocaleString("en-IN")}
-                            </small>
-                          )}
-                        </button>
-                      );
-                    })
-                  )}
-                </div>
+          <div className="topbar-actions">
+            <button
+              type="button"
+              className="notification-button"
+              onClick={() => setShowNotifications((previous) => !previous)}
+              aria-label="Toggle notifications"
+            >
+              ♧
+              {unreadCount > 0 && (
+                <span className="notification-count">{unreadCount}</span>
               )}
-            </div>
+            </button>
 
-            <div className="profile">
-              <div className="profile-avatar">
-                {getInitials(
-                  localStorage.getItem("name") ||
-                    localStorage.getItem("username") ||
-                    "Admin"
-                )}
+            <div className="topbar-user">
+              <div className="user-avatar">A</div>
+              <div>
+                <strong>Administrator</strong>
+                <span>Admin</span>
               </div>
-
-              <div className="profile-info">
-                <strong>
-                  {localStorage.getItem("name") ||
-                    localStorage.getItem("username") ||
-                    "Admin"}
-                </strong>
-                <span>
-                  {localStorage.getItem("professional_role") ||
-                    "Administrator"}
-                </span>
-              </div>
-
-              <span className="profile-arrow">⌄</span>
             </div>
           </div>
+
+          {showNotifications && (
+            <div className="notification-dropdown">
+              <div className="notification-dropdown-heading">
+                <strong>Notifications</strong>
+                <button type="button" onClick={markAllNotificationsAsRead}>
+                  Mark all read
+                </button>
+              </div>
+
+              {notifications.length === 0 ? (
+                <p className="notification-empty">No notifications.</p>
+              ) : (
+                notifications.slice(0, 6).map((notification) => (
+                  <button
+                    type="button"
+                    key={notification.id}
+                    className={`notification-dropdown-item ${
+                      notification.is_read ? "read" : "unread"
+                    }`}
+                    onClick={() => handleNotificationClick(notification)}
+                  >
+                    <strong>{notification.title || "Notification"}</strong>
+                    <span>{notification.message}</span>
+                  </button>
+                ))
+              )}
+
+              <button
+                type="button"
+                className="notification-view-all"
+                onClick={() => {
+                  setShowNotifications(false);
+                  setActiveSection("notifications");
+                }}
+              >
+                View all notifications
+              </button>
+            </div>
+          )}
         </header>
 
         {message && (
-          <div className="alert-message">
-            <span>✓</span>
-            {message}
-            <button
-              onClick={() => setMessage("")}
-            >
+          <div className="admin-message" role="status">
+            <span>{message}</span>
+            <button type="button" onClick={() => setMessage("")}>
               ×
             </button>
           </div>
         )}
 
-        <div className="content-area">
+        <section
+          className="admin-content"
+          style={
+            activeSection === "ticket-detail"
+              ? {
+                  height: message
+                    ? "calc(100vh - 132px)"
+                    : "calc(100vh - 88px)",
+                  minHeight: 0,
+                  boxSizing: "border-box",
+                  padding: "14px 34px 16px",
+                  overflow: "hidden",
+                }
+              : undefined
+          }
+        >
           {renderContent()}
-        </div>
+        </section>
+      </main>
 
-        {archiveModal && (
-          <div
-            role="presentation"
-            onMouseDown={(event) => {
-              if (event.target === event.currentTarget && !archiveProcessing) {
-                setArchiveModal(null);
-              }
-            }}
-            style={{
-              position: "fixed",
-              inset: 0,
-              zIndex: 3000,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              padding: "20px",
-              background: "rgba(25, 27, 22, 0.48)",
-              backdropFilter: "blur(3px)",
-            }}
-          >
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="archive-modal-title"
-              style={{
-                width: "100%",
-                maxWidth: "440px",
-                background: "#fffdf8",
-                border: "1px solid #e8e0d0",
-                borderRadius: "18px",
-                boxShadow: "0 24px 70px rgba(0,0,0,0.22)",
-                padding: "28px",
-                color: "#302f28",
-              }}
-            >
-              <div
-                style={{
-                  width: "48px",
-                  height: "48px",
-                  borderRadius: "14px",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  background: archiveModal.type === "archive" ? "#fff0d5" : "#dcfce7",
-                  color: archiveModal.type === "archive" ? "#8a4b08" : "#166534",
-                  fontSize: "23px",
-                  marginBottom: "18px",
-                }}
+      {archiveModal && (
+        <div className="modal-overlay">
+          <div className="confirmation-modal">
+            <h2>
+              {archiveModal.type === "archive"
+                ? "Archive Ticket?"
+                : "Restore Ticket?"}
+            </h2>
+
+            <p>
+              {archiveModal.type === "archive"
+                ? `Are you sure you want to archive ticket #${archiveModal.ticket.id}?`
+                : `Are you sure you want to restore ticket #${archiveModal.ticket.id}?`}
+            </p>
+
+            <div className="modal-actions">
+              <button
+                type="button"
+                onClick={() => setArchiveModal(null)}
+                disabled={archiveProcessing}
               >
-                {archiveModal.type === "archive" ? "▣" : "↩"}
-              </div>
+                Cancel
+              </button>
 
-              <h2
-                id="archive-modal-title"
-                style={{ margin: "0 0 10px", fontSize: "22px", fontWeight: 750 }}
+              <button
+                type="button"
+                onClick={confirmArchiveAction}
+                disabled={archiveProcessing}
               >
-                {archiveModal.type === "archive" ? "Archive ticket?" : "Restore ticket?"}
-              </h2>
-
-              <p style={{ margin: "0 0 10px", color: "#666456", lineHeight: 1.6 }}>
-                {archiveModal.type === "archive"
-                  ? "This ticket will be moved from active tickets to the Archive section. You can restore it later."
-                  : "This ticket will be moved back to the active tickets list."}
-              </p>
-
-              <div
-                style={{
-                  background: "#f4f0e6",
-                  borderRadius: "10px",
-                  padding: "12px 14px",
-                  margin: "16px 0 24px",
-                }}
-              >
-                <strong>Ticket #{archiveModal.ticket.id}</strong>
-                <div style={{ marginTop: "4px", color: "#666456", overflowWrap: "anywhere" }}>
-                  {archiveModal.ticket.title}
-                </div>
-                <div style={{ marginTop: "7px", fontSize: "12px", color: "#777363" }}>
-                  Status: {archiveModal.ticket.status || "Unknown"}
-                </div>
-              </div>
-
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", flexWrap: "wrap" }}>
-                <button
-                  type="button"
-                  disabled={archiveProcessing}
-                  onClick={() => setArchiveModal(null)}
-                  style={{
-                    border: "1px solid #ded8ca",
-                    borderRadius: "9px",
-                    padding: "10px 16px",
-                    background: "#ffffff",
-                    color: "#4b493f",
-                    cursor: archiveProcessing ? "not-allowed" : "pointer",
-                    fontWeight: "600",
-                  }}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  disabled={archiveProcessing}
-                  onClick={confirmArchiveAction}
-                  style={{
-                    border: "none",
-                    borderRadius: "9px",
-                    padding: "10px 16px",
-                    background: archiveModal.type === "archive" ? "#6b7545" : "#287448",
-                    color: "#ffffff",
-                    cursor: archiveProcessing ? "wait" : "pointer",
-                    fontWeight: "700",
-                    opacity: archiveProcessing ? 0.75 : 1,
-                  }}
-                >
-                  {archiveProcessing
-                    ? "Please wait..."
-                    : archiveModal.type === "archive"
-                      ? "Yes, Archive"
-                      : "Yes, Restore"}
-                </button>
-              </div>
+                {archiveProcessing
+                  ? "Please wait..."
+                  : archiveModal.type === "archive"
+                    ? "Archive Ticket"
+                    : "Restore Ticket"}
+              </button>
             </div>
           </div>
-        )}
-      </main>
+        </div>
+      )}
     </div>
   );
 }

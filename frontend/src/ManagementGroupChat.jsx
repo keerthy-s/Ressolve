@@ -21,6 +21,7 @@ function ManagementGroupChat({ onTicketClick }) {
 
     const [editingMessage, setEditingMessage] = useState(null);
     const [editContent, setEditContent] = useState("");
+    const [messageContextMenu, setMessageContextMenu] = useState(null);
 
     const [attachment, setAttachment] = useState(null);
     const [attachmentPreview, setAttachmentPreview] = useState("");
@@ -30,6 +31,7 @@ function ManagementGroupChat({ onTicketClick }) {
     const [previewImage, setPreviewImage] = useState("");
 
     const messagesEndRef = useRef(null);
+    const contextMenuRef = useRef(null);
     const socketRef = useRef(null);
     const pingIntervalRef = useRef(null);
     const reconnectTimeoutRef = useRef(null);
@@ -361,6 +363,38 @@ function ManagementGroupChat({ onTicketClick }) {
         }
     };
 
+    useEffect(() => {
+        if (!messageContextMenu) return undefined;
+
+        const closeMenu = (event) => {
+            if (event.type === "keydown" && event.key !== "Escape") return;
+            if (event.type === "mousedown" && contextMenuRef.current?.contains(event.target)) return;
+            setMessageContextMenu(null);
+        };
+
+        document.addEventListener("mousedown", closeMenu);
+        document.addEventListener("keydown", closeMenu);
+        return () => {
+            document.removeEventListener("mousedown", closeMenu);
+            document.removeEventListener("keydown", closeMenu);
+        };
+    }, [messageContextMenu]);
+
+    const openMessageContextMenu = (event, message) => {
+        const canEdit = message.sender_id === currentUserId && !message.is_deleted;
+        const canDelete = (canEdit || currentUserRole === "Admin") && !message.is_deleted;
+        if (!canEdit && !canDelete) return;
+
+        event.preventDefault();
+        setMessageContextMenu({
+            message,
+            x: Math.min(event.clientX, window.innerWidth - 170),
+            y: Math.min(event.clientY, window.innerHeight - 110),
+            canEdit,
+            canDelete,
+        });
+    };
+
     const startEditing = (message) => {
         setEditingMessage(message.id);
         setEditContent(message.content || "");
@@ -492,7 +526,10 @@ function ManagementGroupChat({ onTicketClick }) {
                                             </div>
                                         )}
 
-                                        <div className={isOwnMessage ? "chat-message own-message" : "chat-message"}>
+                                        <div
+                                            className={isOwnMessage ? "chat-message own-message" : "chat-message"}
+                                            onContextMenu={(event) => openMessageContextMenu(event, message)}
+                                        >
                                             <div className="chat-message-avatar">
                                                 {message.sender_name?.charAt(0)?.toUpperCase() || "U"}
                                             </div>
@@ -664,6 +701,57 @@ function ManagementGroupChat({ onTicketClick }) {
                     </div>
                 </aside>
             </div>
+
+            {messageContextMenu && (
+                <div
+                    ref={contextMenuRef}
+                    role="menu"
+                    aria-label="Message actions"
+                    style={{
+                        position: "fixed",
+                        left: messageContextMenu.x,
+                        top: messageContextMenu.y,
+                        zIndex: 10000,
+                        minWidth: "150px",
+                        padding: "6px",
+                        display: "grid",
+                        gap: "4px",
+                        background: "#111a28",
+                        border: "1px solid #2b405b",
+                        borderRadius: "10px",
+                        boxShadow: "0 12px 32px rgba(0,0,0,.4)",
+                    }}
+                    onContextMenu={(event) => event.preventDefault()}
+                >
+                    {messageContextMenu.canEdit && (
+                        <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                                startEditing(messageContextMenu.message);
+                                setMessageContextMenu(null);
+                            }}
+                            style={{ padding: "9px 12px", textAlign: "left", color: "#f4f7fb", background: "transparent", border: 0, borderRadius: "6px", cursor: "pointer" }}
+                        >
+                            ✎ Edit message
+                        </button>
+                    )}
+                    {messageContextMenu.canDelete && (
+                        <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                                const selectedMessage = messageContextMenu.message;
+                                setMessageContextMenu(null);
+                                deleteMessage(selectedMessage);
+                            }}
+                            style={{ padding: "9px 12px", textAlign: "left", color: "#ff8585", background: "transparent", border: 0, borderRadius: "6px", cursor: "pointer" }}
+                        >
+                            ⌫ Delete message
+                        </button>
+                    )}
+                </div>
+            )}
 
             {showTicketPicker && (
                 <div className="chat-ticket-modal-backdrop" onMouseDown={(event) => {

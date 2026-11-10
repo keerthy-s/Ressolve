@@ -1,0 +1,412 @@
+/* =========================================================
+   RESSOLVE - DARK THEME PREVIEW
+   Palette: Black / Electric Blue / Neon Lime / Green
+   ========================================================= */
+
+:root {
+  --rs-bg: #080b10;
+  --rs-panel: #111925;
+  --rs-panel-soft: #151f2d;
+  --rs-border: #263447;
+  --rs-text: #f5f7fb;
+  --rs-muted: #91a4bd;
+  --rs-blue: #2878f0;
+  --rs-blue-soft: #10284a;
+  --rs-lime: #d4ff24;
+  --rs-green: #31c994;
+  --rs-grey: #8493a8;
+}
+
+/* Main dashboard surfaces */
+body {
+  background: var(--rs-bg);
+  color: var(--rs-text);
+}
+
+/* Dashboard cards */
+.stat-card,
+.glass-card {
+  color: var(--rs-text) !important;
+  background: var(--rs-panel) !important;
+  border: 1px solid var(--rs-border) !important;
+  border-radius: 20px !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2) !important;
+}
+
+.stat-card:hover,
+.glass-card:hover {
+  border-color: rgba(40, 120, 240, 0.45) !important;
+}
+
+/* Headings */
+.page-heading h1,
+.section-heading h2,
+.card-heading h2,
+.glass-card h2,
+.glass-card h3 {
+  color: var(--rs-text) !important;
+}
+
+.page-heading p,
+.section-heading p,
+.card-heading p {
+  color: var(--rs-muted) !important;
+}
+
+/* Statistic cards */
+.stat-content span,
+.stat-content small {
+  color: var(--rs-muted) !important;
+}
+
+.stat-content strong {
+  color: #ffffff !important;
+}
+
+.stat-icon {
+  color: var(--rs-lime) !important;
+  background: var(--rs-blue-soft) !important;
+  border: 1px solid rgba(40, 120, 240, 0.35) !important;
+}
+
+.stat-card:nth-child(2) .stat-icon {
+  color: var(--rs-lime) !important;
+  background: #17243a !important;
+}
+
+.stat-card:nth-child(3) .stat-icon {
+  color: var(--rs-green) !important;
+  background: #132c2a !important;
+}
+
+.stat-card:nth-child(4) .stat-icon {
+  color: #ff8585 !important;
+  background: #30202a !important;
+}
+
+/* Date display */
+.date-display {
+  color: var(--rs-text) !important;
+  background: var(--rs-panel-soft) !important;
+  border: 1px solid var(--rs-border) !important;
+}
+
+/* =========================================================
+   TICKET OVERVIEW CHART
+   ========================================================= */
+
+.chart-y-labels,
+.chart-bar-group span,
+.chart-legend span {
+  color: var(--rs-muted) !important;
+}
+
+.chart-grid-line {
+  border-color: #293648 !important;
+}
+
+.chart-bar.open-bar {
+  background: linear-gradient(180deg, #438fff, #1764d5) !important;
+}
+
+.chart-bar.progress-bar {
+  background: linear-gradient(180deg, #e5ff62, #a8d900) !important;
+}
+
+.chart-bar.resolved-bar {
+  background: linear-gradient(180deg, #4cdbad, #159c70) !important;
+}
+
+.chart-bar.closed-bar {
+  background: linear-gradient(180deg, #9aa8bb, #64748b) !important;
+}
+
+.legend-dot.open {
+  background: var(--rs-blue) !important;
+}
+
+.legend-dot.progress {
+  background: var(--rs-lime) !important;
+}
+
+.legend-dot.resolved {
+  background: var(--rs-green) !important;
+}
+
+.legend-dot.closed {
+  background: var(--rs-grey) !important;
+}
+
+/* =========================================================
+   USER ROLE DISTRIBUTION - DONUT CHART
+   ========================================================= */
+
+/* Override the inline pink gradient */
+.donut-chart {
+  background: conic-gradient(
+    var(--rs-blue) 0deg 120deg,
+    var(--rs-lime) 120deg 160deg,
+    var(--rs-green) 160deg 200deg,
+    var(--rs-grey) 200deg 360deg
+  ) !important;
+  border-radius: 50% !important;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Dark centre - removes the white rectangle */
+.donut-chart > div {
+  position: absolute !important;
+  inset: 22% !important;
+  width: auto !important;
+  height: auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 50% !important;
+  background: var(--rs-panel) !important;
+  color: var(--rs-text) !important;
+  box-shadow: none !important;
+  border: none !important;
+  overflow: hidden;
+}
+
+.donut-chart strong {
+  color: #ffffff !important;
+  font-size: 25px !important;
+  font-weight: 800 !important;
+  line-height: 1.2;
+}
+
+.donut-chart span {
+  color: var(--rs-muted) !important;
+  font-size: 12px !important;
+}
+
+/* Role list */
+.role-list > div {
+  color: var(--rs-text) !important;
+  background: var(--rs-panel-soft) !important;
+  border: 1px solid var(--rs-border) !important;
+}
+
+.role-list > div span {
+  color: var(--rs-text) !important;
+}
+
+.role-list strong {
+  color: #ffffff !important;
+}
+
+/* Role legend dots */
+.role-list > div:nth-child(1) i {
+  background: var(--rs-blue) !important;
+}
+
+.role-list > div:nth-child(2) i {
+  background: var(--rs-lime) !important;
+}
+
+.role-list > div:nth-child(3) i {
+  background: var(--rs-green) !important;
+}
+
+.role-list > div:nth-child(4) i {
+  background: var(--rs-grey) !important;
+}
+
+/* =========================================================
+   BUTTONS
+   ========================================================= */
+
+.view-all {
+  color: #8dbaff !important;
+  background: var(--rs-blue-soft) !important;
+  border: 1px solid rgba(40, 120, 240, 0.4) !important;
+  border-radius: 12px !important;
+}
+
+.view-all:hover {
+  color: #ffffff !important;
+  background: #174c91 !important;
+  border-color: var(--rs-blue) !important;
+}
+
+/* =========================================================
+   TABLES
+   ========================================================= */
+
+.table-wrapper {
+  background: var(--rs-panel) !important;
+  border: 1px solid var(--rs-border) !important;
+  border-radius: 14px !important;
+  overflow: hidden;
+}
+
+.admin-table {
+  background: transparent !important;
+}
+
+.admin-table thead,
+.admin-table th {
+  color: #c5d5e9 !important;
+  background: #1b293b !important;
+  border-bottom: 1px solid var(--rs-border) !important;
+}
+
+.admin-table td {
+  color: #dce5f1 !important;
+  border-bottom: 1px solid var(--rs-border) !important;
+}
+
+.admin-table tbody tr:hover {
+  background: #172438 !important;
+}
+
+.admin-table td strong,
+.admin-table td .ticket-title {
+  color: #ffffff !important;
+}
+
+.ticket-title {
+  color: #c5d5e9 !important;
+}
+
+/* Table inputs */
+.admin-table select,
+.content-area select,
+.content-area input[type="text"],
+.content-area input[type="email"],
+.content-area input[type="password"],
+.content-area input[type="number"],
+.content-area textarea {
+  color: var(--rs-text) !important;
+  background: #0d1520 !important;
+  border: 1px solid var(--rs-border) !important;
+}
+
+.admin-table select:focus,
+.content-area select:focus,
+.content-area input:focus,
+.content-area textarea:focus {
+  border-color: var(--rs-blue) !important;
+  box-shadow: 0 0 0 3px rgba(40, 120, 240, 0.15) !important;
+}
+
+/* =========================================================
+   RECENT USERS
+   ========================================================= */
+
+.recent-user {
+  border-bottom-color: var(--rs-border) !important;
+}
+
+.recent-user:hover {
+  background: #172438 !important;
+}
+
+.user-avatar {
+  color: var(--rs-lime) !important;
+  background: var(--rs-blue-soft) !important;
+  border: 1px solid rgba(40, 120, 240, 0.35) !important;
+}
+
+.user-details strong {
+  color: #ffffff !important;
+}
+
+.user-details span {
+  color: var(--rs-muted) !important;
+}
+
+/* =========================================================
+   SIDEBAR
+   ========================================================= */
+
+.sidebar {
+  background: #080d15 !important;
+  border-right: 1px solid var(--rs-border) !important;
+}
+
+.sidebar a,
+.sidebar button {
+  color: #aab8ca !important;
+}
+
+.sidebar a:hover,
+.sidebar button:hover {
+  color: #ffffff !important;
+  background: #14243b !important;
+}
+
+.sidebar a.active,
+.sidebar .active {
+  color: var(--rs-lime) !important;
+  background: #0c1d36 !important;
+  border: 1px solid rgba(40, 120, 240, 0.4) !important;
+}
+
+/* =========================================================
+   TOP NAVIGATION
+   ========================================================= */
+
+.topbar,
+.top-nav,
+.header-bar {
+  background: #0b1018 !important;
+  border-bottom: 1px solid var(--rs-border) !important;
+}
+
+.search-box,
+.search-container {
+  color: var(--rs-text) !important;
+  background: #151c27 !important;
+  border: 1px solid #344154 !important;
+}
+
+/* =========================================================
+   EMPTY STATES
+   ========================================================= */
+
+.empty-state h2 {
+  color: var(--rs-text) !important;
+}
+
+.empty-state p {
+  color: var(--rs-muted) !important;
+}
+
+/* =========================================================
+   RESPONSIVE
+   ========================================================= */
+
+@media (max-width: 900px) {
+  .role-content {
+    flex-wrap: wrap;
+    gap: 24px;
+  }
+
+  .donut-chart {
+    margin: 0 auto;
+  }
+}
+
+@media (max-width: 600px) {
+  .stat-card,
+  .glass-card {
+    border-radius: 14px !important;
+  }
+
+  .role-content {
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .donut-chart {
+    width: 190px;
+    height: 190px;
+  }
+}

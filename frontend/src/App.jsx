@@ -15,6 +15,8 @@ import SupportTeam from "./pages/SupportTeam";
 
 import "./App.css";
 
+import "./ressolve-theme-preview.css";
+
 
 function App() {
 
