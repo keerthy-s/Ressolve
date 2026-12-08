@@ -1,40 +1,68 @@
+from getpass import getpass
+
 from app.database import SessionLocal
 from app.models.user import User
 from app.auth.password import hash_password
+from app.models.professional_role import ProfessionalRole
 
 
-db = SessionLocal()
+def create_admin():
 
-try:
-    existing_user = db.query(User).filter(
-        User.username == "admin"
-    ).first()
+    db = SessionLocal()
 
-    if existing_user:
-        existing_user.name = "Admin"
-        existing_user.email = "admin@ressolve.com"
-        existing_user.password_hash = hash_password("***REMOVED***")
-        existing_user.role = "Admin"
-        existing_user.is_active = True
+    try:
+        print("\n===== Ressolve Admin Setup =====\n")
 
-        db.commit()
+        new_password = getpass("Enter new admin password: ")
+        confirm_password = getpass("Confirm new admin password: ")
 
-        print("Admin account updated successfully.")
+        if not new_password:
+            print("\nError: Password cannot be empty.")
+            return
 
-    else:
-        admin = User(
-            name="Admin",
-            username="admin",
-            email="admin@ressolve.com",
-            password_hash=hash_password("***REMOVED***"),
-            role="Admin",
-            is_active=True
-        )
+        if new_password != confirm_password:
+            print("\nError: Passwords do not match.")
+            return
 
-        db.add(admin)
-        db.commit()
+        hashed_password = hash_password(new_password)
 
-        print("Admin account created successfully.")
+        existing_user = db.query(User).filter(
+            User.username == "admin"
+        ).first()
 
-finally:
-    db.close()
+        if existing_user:
+
+            existing_user.password_hash = hashed_password
+
+            db.commit()
+
+            print("\nAdmin password updated successfully.")
+
+        else:
+
+            admin = User(
+                name="Admin",
+                username="admin",
+                email="admin@ressolve.com",
+                password_hash=hashed_password,
+                role="Admin",
+                is_active=True
+            )
+
+            db.add(admin)
+            db.commit()
+
+            print("\nAdmin account created successfully.")
+
+    except Exception as e:
+
+        db.rollback()
+        print(f"\nAn error occurred: {e}")
+
+    finally:
+
+        db.close()
+
+
+if __name__ == "__main__":
+    create_admin()
